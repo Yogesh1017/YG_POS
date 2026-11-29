@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Stock → Movement for a period:** for any date range, each product's opening stock, what was bought, sold, returned, written off or corrected, and closing stock, in packing. Each row adds up; CSV export.
+- **Receipts & payments** (managers): money in and out for a period by method, with a running balance and CSV export. Covers invoice payments, dues collected, supplier payments, refunds and expenses.
+- **Sales** (everyone): totals for a period, day by day, by customer and by product; cashiers do not see cost or profit. Invoices remain under **Invoices**.
+- Period shortcuts include this financial year (April to March).
+
 ## 1.0.1 — 2026-11-20
 
 ### Changed
