@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-11-30
 
 ### Added
 - **Stock → Movement for a period:** for any date range, each product's opening stock, what was bought, sold, returned, written off or corrected, and closing stock, in packing. Each row adds up; CSV export.
