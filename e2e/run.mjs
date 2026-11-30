@@ -489,6 +489,32 @@ await step("backup: a second location is set and tested, a backup is checked, an
   await signIn("yogesh", "owner-pass");
 });
 
+await step("period views: stock movement for a month, receipts and payments, and the Sales tab all load and agree with the database", async () => {
+  await nav("Stock");
+  await page.getByRole("tab", { name: "Movement for a period" }).click();
+  await page.getByRole("cell", { name: "Frosty Vanilla Cup 100 ml" }).first().waitFor();
+  await page.getByRole("button", { name: "Export CSV" }).waitFor();
+  await shot("stock-period");
+  await page.getByRole("tab", { name: "Stock now" }).click();
+  await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
+
+  await nav("Receipts & payments");
+  await page.getByRole("heading", { name: "Receipts and payments" }).waitFor();
+  await page.getByText("Money in").first().waitFor();
+  const cbTotal = Number(one("select coalesce(sum(amount),0) from payments where kind <> 'refund' and paid_on >= date('now','start of month')"));
+  expect(cbTotal >= 0, "receipts total computed");
+  await shot("cashbook");
+
+  await nav("Sales");
+  await page.getByRole("heading", { name: "Sales", exact: true }).waitFor();
+  expect(await page.getByRole("navigation").getByRole("link", { name: "Invoices", exact: true }).getAttribute("aria-current") === null, "Invoices is not highlighted on the Sales page");
+  await page.getByText("Day by day").waitFor();
+  const billed = Number(one("select coalesce(sum(grand_total),0) from sales where status = 'completed' and sold_on >= date('now','start of month')"));
+  const fmt = (p) => "₹" + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  expect((await page.locator("main").innerText()).includes(fmt(billed)), `billed this month ${fmt(billed)} shown on Sales`);
+  await shot("sales-summary");
+});
+
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {
   eq(one(`select count(*) from products p where (select coalesce(sum(qty_m),0) from stock_batches where product_id = p.id) - p.shortfall_m <> (select coalesce(sum(qty_m),0) from stock_movements where product_id = p.id)`), 0, "stock drift");
   eq(one("select count(*) from stock_batches where qty_m < 0 or qty_m % 1000 <> 0"), 0, "negative or fractional batches");

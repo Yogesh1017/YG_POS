@@ -36,6 +36,7 @@ process payments: cash, UPI, card and bank payments are recorded, not collected.
 | **Returns** | Cancel an invoice, or return part of it — even part of a carton — against a credit note. Returned goods go back on sale or into wastage |
 | **GST** | Optional. GSTIN with check-digit validation, CGST + SGST or IGST by customer state, a rate and HSN code per product, rates before or including GST |
 | **Printing** | A4 tax invoice (with amount in words), 58/80 mm thermal receipt, PDF export, choice of printer |
+| **Periods** | Stock movement for any date range (opening, bought, sold, returned, written off, closing); receipts and payments book by method; a Sales page for totals by day, customer and product |
 | **Reports** | Revenue, gross profit, wastage, expenses and net profit; sales by product and customer; purchases; who owes what; stock value; GST summary by rate and HSN; invoice number register; CSV export |
 | **Users** | Owner, manager and cashier logins with different permissions, and an audit log |
 | **Backups** | Automatic, verified backups to the computer and to a second drive; restore in a few clicks, with a safety copy of the data being replaced |

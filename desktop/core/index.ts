@@ -12,6 +12,7 @@ import "./sales";
 import "./purchases";
 import "./reports";
 import "./backup";
+import "./periods";
 
 export { Core, methodNames } from "./core";
 export type { Role, User } from "./core";

@@ -101,6 +101,16 @@ Definitions: **revenue** = taxable value of invoices less returns (GST is never 
 **gross profit** = revenue − actual cost of the batches sold (restocked returns added back);
 **net profit** = gross profit − wastage at cost − expenses.
 
+## Period reports
+
+| Method | Role | Purpose |
+| --- | --- | --- |
+| `stock.statement` | M | Per product, in base units: opening, each movement reason in the period, closing. Opening plus movements equals closing for every row (checked; an error otherwise) |
+| `cashbook.list` | M | Money in and out in a period: each entry with type, party, reference, method and running balance; totals and totals by method |
+| `sales.summary` | A | Completed invoices in a period: totals, by day, by product and by customer. Cost and gross profit are withheld from cashiers |
+
+All three take `{ from, to }` (dates `YYYY-MM-DD`, at most two years apart).
+
 ## Backup
 
 | Method | Role | Purpose |

@@ -3,6 +3,7 @@ import { Boxes, History, Layers, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ManagersOnly, Page } from "@/components/app-shell";
+import { StockPeriod } from "@/components/stock-period";
 import { productLabel } from "@/components/pickers";
 import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, td, th } from "@/components/ui";
 import { api, errorText, formatDate, formatDateTime, useApi } from "@/lib/api";
@@ -24,6 +25,7 @@ export default function InventoryPage() {
 function Inventory() {
   const products = useApi<Product[]>("products.list");
   const expiring = useApi<Batch[]>("stock.expiring", { days: 30 });
+  const [view, setView] = useState<"now" | "period">("now");
   const [filter, setFilter] = useState<"all" | "low" | "out" | "expired">("all");
   const [q, setQ] = useState("");
   const [adjusting, setAdjusting] = useState<{ product: Product; batch?: Batch } | null>(null);
@@ -46,11 +48,21 @@ function Inventory() {
     });
   }, [active, q, filter]);
 
+  if (view === "period") {
+    return (
+      <Page>
+        <PageHeader title="Stock" description="How stock moved over a period: what was on hand at the start, what came in and went out, and what was on hand at the end." />
+        <Tabs view={view} setView={setView} />
+        <StockPeriod products={products.data ?? []} />
+      </Page>
+    );
+  }
   if (!products.data) return <Spinner />;
   const expired = (expiring.data ?? []).filter((b) => b.is_expired), soon = (expiring.data ?? []).filter((b) => !b.is_expired);
   return (
     <Page>
       <PageHeader title="Stock" description="Stock is kept in each product's smallest unit and shown in its packing. Deliveries are entered under Purchases; damage, melting, expiry and count corrections are recorded here." />
+      <Tabs view={view} setView={setView} />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Card className="p-4"><div className="text-xs text-muted">Running low</div><div className="num mt-1 text-xl font-semibold text-warn">{stats.low}</div></Card>
         <Card className="p-4"><div className="text-xs text-muted">Out of stock</div><div className="num mt-1 text-xl font-semibold text-danger">{stats.out}</div></Card>
@@ -110,6 +122,16 @@ function Inventory() {
       {batchesOf && <BatchesDialog product={batchesOf} onClose={() => setBatchesOf(null)} onWriteOff={(batch) => { setBatchesOf(null); setAdjusting({ product: batchesOf, batch }); }} />}
       {historyOf && <HistoryDialog product={historyOf} onClose={() => setHistoryOf(null)} />}
     </Page>
+  );
+}
+
+function Tabs({ view, setView }: { view: "now" | "period"; setView: (v: "now" | "period") => void }) {
+  return (
+    <div role="tablist" className="mb-4 flex gap-1 border-b border-border">
+      {([["now", "Stock now"], ["period", "Movement for a period"]] as const).map(([id, label]) => (
+        <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${view === id ? "border-primary text-primary" : "border-transparent text-muted hover:text-text"}`}>{label}</button>
+      ))}
+    </div>
   );
 }
 

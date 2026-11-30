@@ -11,12 +11,14 @@ import type { Role } from "@/lib/types";
 const ALL: Role[] = ["owner", "manager", "cashier"], MGR: Role[] = ["owner", "manager"];
 const NAV: { href: string; label: string; icon: typeof Package; roles: Role[]; key?: string }[] = [
   { href: "/billing/", label: "New invoice", icon: ScrollText, roles: ALL, key: "F1" },
+  { href: "/sales-summary/", label: "Sales", icon: BarChart3, roles: ALL },
   { href: "/sales/", label: "Invoices", icon: ReceiptText, roles: ALL },
   { href: "/customers/", label: "Customers", icon: Users, roles: ALL },
   { href: "/products/", label: "Products", icon: Package, roles: MGR },
   { href: "/inventory/", label: "Stock", icon: Boxes, roles: MGR },
   { href: "/purchases/", label: "Purchases", icon: Truck, roles: MGR },
   { href: "/suppliers/", label: "Suppliers", icon: Factory, roles: MGR },
+  { href: "/cashbook/", label: "Receipts & payments", icon: Wallet, roles: MGR },
   { href: "/expenses/", label: "Expenses", icon: Wallet, roles: MGR },
   { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ALL },
   { href: "/reports/", label: "Reports", icon: BarChart3, roles: MGR },
@@ -56,7 +58,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [pathname]);
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href.replace(/\/$/, "")));
+  // Match whole path segments only, so "/sales-summary/" does not also light up "/sales/".
+  const isActive = (href: string) => {
+    const base = href.replace(/\/$/, "");
+    return href === "/" ? pathname === "/" : pathname === base || pathname.startsWith(base + "/");
+  };
 
   const sidebar = (
     <>
