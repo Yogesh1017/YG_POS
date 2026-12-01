@@ -339,4 +339,20 @@ create index audit_log_date_idx on audit_log (created_at);
 create trigger audit_log_no_update before update on audit_log begin select raise(abort, 'The audit log cannot be edited'); end;
 create trigger audit_log_no_delete before delete on audit_log begin select raise(abort, 'The audit log cannot be deleted'); end;
 `,
+  /* 2 — bills a customer still owes from before the app was used */ `
+create table previous_bills (
+  id integer primary key,
+  client_ref text not null unique,
+  customer_id integer not null references customers (id),
+  bill_no text not null check (length(trim(bill_no)) > 0),
+  bill_date text not null,
+  amount integer not null check (amount > 0),
+  due integer not null check (due >= 0 and due <= amount),       -- still unpaid
+  note text,
+  created_by integer not null references users (id), created_at text not null,
+  unique (customer_id, bill_no)
+) strict;
+create index previous_bills_customer_idx on previous_bills (customer_id, bill_date);
+alter table payments add column previous_bill_id integer references previous_bills (id);
+`,
 ];

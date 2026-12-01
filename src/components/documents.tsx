@@ -150,7 +150,7 @@ export function ReceiptThermal({ sale, settings, width }: { sale: Sale; settings
       <div style={{ textAlign: "center", fontWeight: 700 }}>{gst ? "TAX INVOICE" : "INVOICE"}{sale.status === "cancelled" ? " — CANCELLED" : ""}</div>
       <div style={rule} />
       <div>No: {sale.invoice_no}</div>
-      <div>{formatDateTime(sale.sold_at)}</div>
+      <div>{sale.sold_at.slice(0, 10) === sale.sold_on ? formatDateTime(sale.sold_at) : formatDate(sale.sold_on)}</div>
       <div>To: {sale.customer_name ?? "Cash sale"}</div>
       {sale.customer_gstin && <div>GSTIN: {sale.customer_gstin}</div>}
       <div style={rule} />

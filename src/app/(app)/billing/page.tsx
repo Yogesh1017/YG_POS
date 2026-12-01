@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Combo, ProductCombo, productLabel } from "@/components/pickers";
 import { SalePrintButtons } from "@/components/sale-actions";
 import { GstinInput, Badge, Button, Dialog, Field, Input, Select, Spinner, cn } from "@/components/ui";
-import { ApiError, api, errorText, formatDate, newRef, useApi } from "@/lib/api";
+import { ApiError, api, errorText, formatDate, newRef, today, useApi } from "@/lib/api";
 import { formatINR, formatPaise, paiseToDecimal, parseQty, parseRupees } from "@/lib/money";
 import { resolvePrice, type PriceSource } from "@/lib/pricing";
 import { useShop } from "@/lib/session";
@@ -15,7 +15,7 @@ import { formatQtyM, formatStock, toBaseM } from "@/lib/units";
 
 interface Row { key: string; productId: number; unitId: number; qty: string; rate: string | null; disc: string }
 interface Pay { method: Method; amount: string; reference: string }
-interface Draft { customerId: number | null; cashName: string; rows: Row[]; billDisc: string; note: string; pays: Pay[]; payTouched: boolean; ref: string }
+interface Draft { customerId: number | null; cashName: string; rows: Row[]; billDisc: string; note: string; pays: Pay[]; payTouched: boolean; ref: string; /** "" = today */ soldOn?: string }
 const emptyDraft = (): Draft => ({ customerId: null, cashName: "", rows: [], billDisc: "", note: "", pays: [{ method: "cash", amount: "", reference: "" }], payTouched: false, ref: newRef() });
 const DRAFT_KEY = "ygpos-invoice-draft";
 const SOURCE_LABEL: Record<PriceSource, string> = { list: "List", tier: "Qty price", customer: "Customer price", manual: "Manual" };
@@ -134,6 +134,7 @@ export default function BillingPage() {
     try {
       const sale = await api<Sale>("sales.create", {
         client_ref: draft.ref, customer_id: customer?.id ?? null, cash_customer_name: customer ? null : draft.cashName, note: draft.note,
+        sold_on: canManage && draft.soldOn && draft.soldOn !== today() ? draft.soldOn : null,
         bill_discount: Math.min(billDisc, afterLineTotal),
         items: lines.map((l) => ({ product_id: l.product!.id, unit_id: l.unit!.id, qty_m: l.qtyM, unit_price: l.rate, discount: l.disc })),
         payments: autoPaid !== null ? (autoPaid > 0 ? [{ method: draft.pays[0].method, amount: autoPaid, reference: draft.pays[0].reference }] : [])
@@ -294,6 +295,17 @@ export default function BillingPage() {
             {customer && <Button size="sm" variant="ghost" onClick={() => patch({ payTouched: true, pays: [{ ...draft.pays[0], amount: "" }] })}>Credit</Button>}
             {draft.pays.length < 3 && <Button size="sm" variant="ghost" onClick={() => patch({ payTouched: true, pays: [...draft.pays.map((p, i) => (i === 0 && autoPaid !== null ? { ...p, amount: paiseToDecimal(autoPaid) } : p)), { method: "upi", amount: "", reference: "" }] })}>+ Split</Button>}
           </div>
+          {canManage && (
+            <div className="flex items-center gap-2 text-sm">
+              <label htmlFor="invoice-date" className="w-20 text-muted">Date</label>
+              <Input id="invoice-date" type="date" className="h-9 w-44" max={today()} value={draft.soldOn || today()} onChange={(e) => patch({ soldOn: e.target.value })} />
+              {draft.soldOn && draft.soldOn !== today() && <>
+                <Badge tone="warn">Earlier date</Badge>
+                <span className="text-xs text-muted">Stock, payment and numbering use this date. For old paper bills that are only pending, use Customers → Previous bills.</span>
+                <Button size="sm" variant="ghost" onClick={() => patch({ soldOn: "" })}>Today</Button>
+              </>}
+            </div>
+          )}
           <div className="flex items-center gap-2 text-sm">
             <span className="w-20 text-muted">Note</span>
             <Input aria-label="Note on invoice" className="h-9 max-w-md" maxLength={300} placeholder="Printed on the invoice (optional)" value={draft.note} onChange={(e) => patch({ note: e.target.value })} />

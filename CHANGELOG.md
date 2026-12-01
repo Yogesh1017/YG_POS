@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Previous bills** (Customers, owner/manager): enter bills a customer still owes from before the app was used, with the old bill number, date and amount. They count in the customer's balance, ledger and outstanding report, and payments settle them oldest first, together with invoices. They do not change stock or GST.
+- **Invoice date** on New invoice (owner/manager): enter a late invoice with an earlier date. Its stock movement, payment and invoice number series follow that date, and the entry is recorded in the audit log.
+
+### Changed
+- The database is upgraded automatically on first start (a backup is taken first).
+
 ## 1.1.0 — 2026-11-30
 
 ### Added

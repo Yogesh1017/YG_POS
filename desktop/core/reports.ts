@@ -111,8 +111,10 @@ define("reports.wastage", MANAGERS, zRange, (ctx, a) => ({
 
 define("reports.outstanding", MANAGERS, z.object({}), (ctx) => ({
   customers: ctx.db.all(`select c.id, c.name, c.phone, c.balance, c.credit_limit, c.opening_due,
-                           (select min(sold_on) from sales where customer_id = c.id and status = 'completed' and due_amount > 0) as oldest_due_on,
-                           (select count(*) from sales where customer_id = c.id and status = 'completed' and due_amount > 0) as unpaid_invoices
+                           nullif(min(coalesce((select min(sold_on) from sales where customer_id = c.id and status = 'completed' and due_amount > 0), '9999'),
+                                      coalesce((select min(bill_date) from previous_bills where customer_id = c.id and due > 0), '9999')), '9999') as oldest_due_on,
+                           (select count(*) from sales where customer_id = c.id and status = 'completed' and due_amount > 0)
+                             + (select count(*) from previous_bills where customer_id = c.id and due > 0) as unpaid_invoices
                          from customers c where c.balance > 0 order by c.balance desc`),
   suppliers: ctx.db.all(`select s.id, s.name, s.phone, s.balance,
                            (select min(bill_date) from purchases where supplier_id = s.id and status = 'completed' and due_amount > 0) as oldest_due_on

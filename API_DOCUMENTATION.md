@@ -101,6 +101,16 @@ Definitions: **revenue** = taxable value of invoices less returns (GST is never 
 **gross profit** = revenue − actual cost of the batches sold (restocked returns added back);
 **net profit** = gross profit − wastage at cost − expenses.
 
+## Previous bills
+
+| Method | Role | Purpose |
+| --- | --- | --- |
+| `previousBills.list` | A | A customer's bills from before the app, with what is still owed |
+| `previousBills.add` | M | `{ client_ref, customer_id, bill_no, bill_date, amount, note }`. Adds to the customer's balance; refuses a future date or a bill number already entered for that customer |
+| `previousBills.delete` | M | Only while nothing has been paid against it |
+
+`sales.create` also accepts `sold_on` (owner/manager): an earlier invoice date, at most two years back. Stock, expiry, payment dates and the invoice number series follow it; it is audited as `sale.backdated`.
+
 ## Period reports
 
 | Method | Role | Purpose |

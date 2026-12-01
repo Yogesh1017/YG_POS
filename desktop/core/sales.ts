@@ -38,6 +38,8 @@ const zSale = z.object({
   /** Things the user has confirmed after being warned: manual prices, selling beyond stock, exceeding the credit limit. */
   approved: z.array(z.enum(["price", "stock", "credit"])).default([]),
   approver: zApprover,
+  /** Invoice date, for entering an earlier invoice late. Owner or manager only; defaults to today. */
+  sold_on: zDate.nullish(),
 });
 
 /**
@@ -47,6 +49,12 @@ const zSale = z.object({
 define("sales.create", ANYONE, zSale, (ctx, a) => {
   const dup = ctx.db.get<{ id: number }>("select id from sales where client_ref = ?", a.client_ref);
   if (dup) return { ...loadSale(ctx, dup.id), duplicate: true };
+  const soldOn = a.sold_on ?? ctx.today;
+  if (soldOn > ctx.today) throw new AppError("The invoice date cannot be in the future.");
+  if (soldOn !== ctx.today && ctx.user.role === "cashier") throw new AppError("Only an owner or manager can enter an invoice with an earlier date.", "forbidden");
+  if (Date.parse(ctx.today) - Date.parse(soldOn) > 731 * 86400_000) throw new AppError("The invoice date can be at most two years back.");
+  // Stock, expiry, payments and numbering all follow the invoice date.
+  const dctx: Ctx = soldOn === ctx.today ? ctx : { ...ctx, today: soldOn };
 
   const settings = ctx.db.get<Settings>("select gst_registered, state_code, round_off_total, invoice_prefix from settings where id = 1")!;
   let customer: Customer | null = null;
@@ -103,7 +111,7 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
     needed.set(l.product.id, n);
   }
   for (const n of needed.values()) {
-    const have = Math.max(sellableM(ctx, n.product.id), 0);
+    const have = Math.max(sellableM(dctx, n.product.id), 0);
     if (n.qty > have) problems.push({ type: "stock", message: `${n.product.name}: ${n.qty / 1000} ${n.product.base_unit} billed, ${have / 1000} in stock` });
   }
 
@@ -119,7 +127,7 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
   }
 
   // ---- write
-  const fy = fyOf(ctx.today);
+  const fy = fyOf(soldOn);
   const seq = nextDocNo(ctx, "invoice", fy);
   const invoiceNo = `${settings.invoice_prefix}/${fy}/${seq}`;
   const saleId = ctx.db.run(`insert into sales (client_ref, invoice_no, fy, seq, customer_id, customer_name, customer_phone, customer_gstin, customer_address,
@@ -129,7 +137,7 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
     a.client_ref, invoiceNo, fy, seq, customer?.id ?? null, customer?.name ?? a.cash_customer_name, customer?.phone ?? a.cash_customer_phone, customer?.gstin ?? null,
     customer ? [customer.address, customer.city].filter(Boolean).join(", ") || null : null,
     customer?.state_code ?? settings.state_code, interstate ? 1 : 0, totals.gross, totals.discount, totals.taxable, totals.cgst, totals.sgst, totals.igst, totals.tax,
-    totals.roundOff, totals.grand, paid, due, a.note, ctx.today, ctx.now.toISOString(), ctx.user.id).id;
+    totals.roundOff, totals.grand, paid, due, a.note, soldOn, ctx.now.toISOString(), ctx.user.id).id;
 
   let costTotal = 0;
   lines.forEach((l, i) => {
@@ -139,7 +147,7 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       saleId, i + 1, l.product.id, l.unit.id, printName(ctx, l.product.id), l.unit.name, l.unit.factor_m, l.product.hsn_code, l.it.qty_m, l.baseQtyM, l.it.unit_price, l.listPrice,
       l.source, l.product.price_includes_tax, t.gross, t.discount, inputs[i].taxRateBp, t.taxable, t.cgst, t.sgst, t.igst, t.total).id;
-    const allocations = stockOut(ctx, { product: l.product, qty_m: l.baseQtyM, reason: "sale", ref: { type: "sale", id: saleId }, mode: "sale", allow_shortfall: true });
+    const allocations = stockOut(dctx, { product: l.product, qty_m: l.baseQtyM, reason: "sale", ref: { type: "sale", id: saleId }, mode: "sale", allow_shortfall: true });
     let lineCost = 0;
     for (const al of allocations) {
       ctx.db.run("insert into sale_item_batches (sale_item_id, batch_id, qty_m, cost4) values (?, ?, ?, ?)", itemId, al.batch_id, al.qty_m, al.cost4);
@@ -152,9 +160,10 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
 
   for (const p of a.payments) {
     ctx.db.run(`insert into payments (group_ref, customer_id, sale_id, kind, method, amount, reference, paid_on, created_at, created_by) values (?, ?, ?, 'sale', ?, ?, ?, ?, ?, ?)`,
-      a.client_ref, customer?.id ?? null, saleId, p.method, p.amount, p.reference, ctx.today, ctx.now.toISOString(), ctx.user.id);
+      a.client_ref, customer?.id ?? null, saleId, p.method, p.amount, p.reference, soldOn, ctx.now.toISOString(), ctx.user.id);
   }
   if (due > 0 && customer) ctx.db.run("update customers set balance = balance + ? where id = ?", due, customer.id);
+  if (soldOn !== ctx.today) audit(ctx, "sale.backdated", "sale", saleId, { invoice_no: invoiceNo, sold_on: soldOn, entered_on: ctx.today });
   return { ...loadSale(ctx, saleId), duplicate: false };
 });
 

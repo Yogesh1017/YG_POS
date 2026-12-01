@@ -77,7 +77,8 @@ export function checkBooks(shop: Shop): string[] {
   if (shop.sql("select 1 from stock_batches where qty_m < 0").length) problems.push("a batch is below zero");
   for (const c of shop.sql("select id, name, balance, opening_due from customers")) {
     const due = shop.sql("select coalesce(sum(due_amount), 0) as d from sales where customer_id = ? and status = 'completed'", c.id)[0].d;
-    if (c.balance !== c.opening_due + due) problems.push(`${c.name}: balance ${c.balance} != opening due ${c.opening_due} + invoice dues ${due}`);
+    const prev = shop.sql("select coalesce(sum(due), 0) as d from previous_bills where customer_id = ?", c.id)[0].d;
+    if (c.balance !== c.opening_due + due + prev) problems.push(`${c.name}: balance ${c.balance} != opening due ${c.opening_due} + invoice dues ${due} + previous bills ${prev}`);
     const ledger = shop.ok<any>(shop.owner, "customers.ledger", { customer_id: c.id });
     if (ledger.closing !== c.balance) problems.push(`${c.name}: ledger closes at ${ledger.closing}, balance is ${c.balance}`);
   }
