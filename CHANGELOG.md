@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-01
 
 ### Added
 - **Previous bills** (Customers, owner/manager): enter bills a customer still owes from before the app was used, with the old bill number, date and amount. They count in the customer's balance, ledger and outstanding report, and payments settle them oldest first, together with invoices. They do not change stock or GST.
