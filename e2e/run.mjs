@@ -129,7 +129,8 @@ await step("settings: owner adds a manager and a cashier", async () => {
 });
 
 await step("products: brand, then a product packed 10 pcs to a box and 12 boxes to a carton, with a quantity price and opening stock", async () => {
-  await nav("Products");
+  await nav("Products & stock");
+  await page.getByRole("tab", { name: "Products" }).waitFor();
   await page.getByRole("button", { name: "Brands" }).click();
   await L("New brand name", dialog()).fill("Frosty");
   await dialog().getByRole("button", { name: "Add" }).click();
@@ -413,7 +414,8 @@ await step("customer ledger and payment: money received settles the opening bala
 });
 
 await step("stock: melted stock is written off in boxes; packing, batches and history all agree", async () => {
-  await nav("Stock");
+  await nav("Products & stock");
+  await page.getByRole("tab", { name: "Stock now" }).click();
   const before = Number(one("select sum(qty_m) from stock_batches"));
   await page.getByRole("row", { name: /Vanilla Cup/ }).getByRole("button", { name: "Adjust" }).click();
   await L("What happened?", dialog()).selectOption("melted");
@@ -490,13 +492,23 @@ await step("backup: a second location is set and tested, a backup is checked, an
 });
 
 await step("period views: stock movement for a month, receipts and payments, and the Sales tab all load and agree with the database", async () => {
-  await nav("Stock");
+  await nav("Products & stock");
   await page.getByRole("tab", { name: "Movement for a period" }).click();
   await page.getByRole("cell", { name: "Frosty Vanilla Cup 100 ml" }).first().waitFor();
   await page.getByRole("button", { name: "Export CSV" }).waitFor();
   await shot("stock-period");
   await page.getByRole("tab", { name: "Stock now" }).click();
-  await page.getByRole("heading", { name: "Stock", exact: true }).waitFor();
+  await page.getByText("Running low", { exact: true }).first().waitFor();
+  eq(await page.getByRole("tab", { name: "Stock now" }).getAttribute("aria-selected"), "true", "Stock now tab selected");
+  eq(await page.getByRole("tab", { name: "Movement for a period" }).getAttribute("aria-selected"), "false", "Movement tab not selected");
+  await page.waitForTimeout(300);                      // let the tab colours finish fading before the screenshot
+  await shot("stock-now");
+  await page.getByRole("tab", { name: "Products" }).click();
+  await page.getByRole("button", { name: "Add product" }).waitFor();
+  await shot("products-tab");
+  await page.goto(`${APP}/inventory/`);                     // old address still works
+  await page.waitForURL("**/products/?tab=stock");
+  await page.getByText("Running low", { exact: true }).first().waitFor();
 
   await nav("Receipts & payments");
   await page.getByRole("heading", { name: "Receipts and payments" }).waitFor();

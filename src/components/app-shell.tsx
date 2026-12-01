@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Boxes, HardDriveDownload, LayoutDashboard, LogOut, Menu, Moon, Package, ReceiptText, ScrollText, Settings, Sun, Truck, Users, Wallet, X, Factory } from "lucide-react";
+import { BarChart3, HardDriveDownload, LayoutDashboard, LogOut, Menu, Moon, Package, ReceiptText, ScrollText, Settings, Sun, Truck, Users, Wallet, X, Factory } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/components/ui";
 import { useApi } from "@/lib/api";
@@ -14,8 +14,7 @@ const NAV: { href: string; label: string; icon: typeof Package; roles: Role[]; k
   { href: "/sales-summary/", label: "Sales", icon: BarChart3, roles: ALL },
   { href: "/sales/", label: "Invoices", icon: ReceiptText, roles: ALL },
   { href: "/customers/", label: "Customers", icon: Users, roles: ALL },
-  { href: "/products/", label: "Products", icon: Package, roles: MGR },
-  { href: "/inventory/", label: "Stock", icon: Boxes, roles: MGR },
+  { href: "/products/", label: "Products & stock", icon: Package, roles: MGR },
   { href: "/purchases/", label: "Purchases", icon: Truck, roles: MGR },
   { href: "/suppliers/", label: "Suppliers", icon: Factory, roles: MGR },
   { href: "/cashbook/", label: "Receipts & payments", icon: Wallet, roles: MGR },

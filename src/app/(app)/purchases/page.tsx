@@ -1,6 +1,6 @@
 "use client";
 import { Ban, Plus, Trash2, Truck } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ManagersOnly, Page } from "@/components/app-shell";
 import { ProductCombo, productLabel } from "@/components/pickers";
@@ -74,6 +74,14 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [busy, setBusy] = useState(false);
   const [ref] = useState(newRef);
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
+  /** The line whose quantity box should get the cursor after the next render. */
+  const focusQty = useRef<string | null>(null);
+  // Focus right after the screen updates — never on a timer, so typing cannot land in the wrong box.
+  useEffect(() => {
+    const key = focusQty.current;
+    const el = key ? qtyRefs.current.get(key) : undefined;
+    if (el) { el.focus(); focusQty.current = null; }
+  });
   const byId = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);
   const patchRow = (key: string, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
@@ -99,7 +107,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     const unit = p.units.find((u) => u.is_default_purchase && u.is_active) ?? p.units.find((u) => u.is_active)!;
     const key = newRef();
     setRows((rs) => [...rs, { key, productId: p.id, unitId: unit.id, qty: "", rate: "", disc: "", gst: String(p.tax_rate_bp / 100), batch: "", mfg: "", expiry: "" }]);
-    window.setTimeout(() => qtyRefs.current.get(key)?.focus(), 40);
+    focusQty.current = key;
   };
 
   const save = async () => {

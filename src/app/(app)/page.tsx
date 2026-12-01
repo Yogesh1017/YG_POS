@@ -51,8 +51,8 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label="Purchases this month" value={formatINR(d.month.purchases.total)} hint={`${d.month.purchases.count} bills`} href="/purchases/" />
               <Stat label="We owe suppliers" value={formatINR(d.today.supplier_dues)} tone={d.today.supplier_dues > 0 ? "warn" : undefined} href="/suppliers/" />
-              <Stat label="Stock value at cost" value={formatINR(d.stock_value)} href="/inventory/" />
-              <Stat label="Wastage this month" value={formatINR(d.month.wastage)} hint={d.expired_count ? `${d.expired_count} product(s) have expired stock to write off` : "Damaged, melted, expired"} tone={d.expired_count ? "danger" : undefined} href="/inventory/" />
+              <Stat label="Stock value at cost" value={formatINR(d.stock_value)} href="/products/?tab=stock" />
+              <Stat label="Wastage this month" value={formatINR(d.month.wastage)} hint={d.expired_count ? `${d.expired_count} product(s) have expired stock to write off` : "Damaged, melted, expired"} tone={d.expired_count ? "danger" : undefined} href="/products/?tab=stock" />
             </div>
           )}
           <Card className="p-4">
@@ -80,7 +80,7 @@ export default function DashboardPage() {
               )}
             </Card>
             <Card className="p-4">
-              <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Low stock ({d.low_stock_count})</h2>{canManage && <Link href="/inventory/" className="text-xs font-medium text-primary hover:underline">Open stock</Link>}</div>
+              <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Low stock ({d.low_stock_count})</h2>{canManage && <Link href="/products/?tab=stock" className="text-xs font-medium text-primary hover:underline">Open stock</Link>}</div>
               {d.low_stock.length === 0 ? <p className="text-sm text-muted">Nothing is running low.</p> : (
                 <ul className="space-y-2 text-sm">{d.low_stock.map((p: any) => {
                   const left = p.on_hand_m - p.expired_m;
