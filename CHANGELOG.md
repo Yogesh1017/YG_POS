@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Products & stock** is now one menu item with three tabs: Products, Stock now, and Movement for a period. The separate Stock item is gone; old links to it open the Stock now tab.
+
+### Fixed
+- New purchase: the cursor could jump back to the quantity box a moment after adding a product, so quick typing (such as a batch number) could land in the quantity.
+
 ## 1.2.0 — 2026-12-01
 
 ### Added

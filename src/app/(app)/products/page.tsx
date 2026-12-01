@@ -1,6 +1,6 @@
 "use client";
-import { ProductsScreen } from "@/components/products-screen";
+import { CatalogScreen } from "@/components/catalog-screen";
 
 export default function ProductsPage() {
-  return <ProductsScreen />;
+  return <CatalogScreen />;
 }

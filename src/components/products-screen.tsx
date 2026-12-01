@@ -1,10 +1,10 @@
 "use client";
 import { Package, Pencil, Plus, Tags, Trash2, X } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ManagersOnly, Page } from "@/components/app-shell";
+import { Page } from "@/components/app-shell";
 import { productLabel } from "@/components/pickers";
-import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, td, th } from "@/components/ui";
+import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, EmptyState, Field, Input, Select, Spinner, td, th } from "@/components/ui";
 import { api, errorText, useApi } from "@/lib/api";
 import { COMMON_GST_RATES } from "@/lib/gst";
 import { formatINR, paiseToDecimal, parseQty, parseRupees } from "@/lib/money";
@@ -12,11 +12,8 @@ import { useShop } from "@/lib/session";
 import type { Named, Product, Tier } from "@/lib/types";
 import { formatQtyM, formatStock } from "@/lib/units";
 
-export function ProductsScreen() {
-  return <ManagersOnly><Products /></ManagersOnly>;
-}
-
-function Products() {
+/** "Products" tab of Products & stock. `header` is the shared page header with the tabs. */
+export function ProductsTab({ header }: { header: ReactNode }) {
   const { gst } = useShop();
   const products = useApi<Product[]>("products.list");
   const brands = useApi<Named[]>("brands.list");
@@ -40,13 +37,15 @@ function Products() {
   if (!products.data || !brands.data || !categories.data) return <Spinner />;
   return (
     <Page>
-      <PageHeader title="Products" description={`${products.data.filter((p) => p.is_active).length} active products`} actions={
-        <>
+      {header}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">{products.data.filter((p) => p.is_active).length} active products, each with its packing, rates and stock.</p>
+        <div className="flex flex-wrap gap-2">
           <Button onClick={() => setLists("brands")}><Tags className="size-4" /> Brands</Button>
           <Button onClick={() => setLists("categories")}><Tags className="size-4" /> Categories</Button>
           <Button variant="primary" onClick={() => setEditing("new")}><Plus className="size-4" /> Add product</Button>
-        </>
-      } />
+        </div>
+      </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input className="max-w-xs" placeholder="Search name, brand, flavour, SKU, barcode" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select className="w-40" aria-label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)}><option value="">All brands</option>{brands.data.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
