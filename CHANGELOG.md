@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-01
 
 ### Changed
 - **Products & stock** is now one menu item with three tabs: Products, Stock now, and Movement for a period. The separate Stock item is gone; old links to it open the Stock now tab.
