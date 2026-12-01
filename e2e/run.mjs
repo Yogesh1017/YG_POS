@@ -515,10 +515,39 @@ await step("period views: stock movement for a month, receipts and payments, and
   await shot("sales-summary");
 });
 
+await step("old bills: a previous pending bill goes on the customer's balance; a late invoice can carry an earlier date", async () => {
+  const before = Number(one("select balance from customers where name = 'Sharma Kirana'"));
+  await nav("Customers");
+  await page.getByLabel("Previous bills of Sharma Kirana").click();
+  await L("Bill no", dialog()).fill("142");
+  await L("Bill date", dialog()).fill("2026-09-12");
+  await L("Still owed (₹)", dialog()).fill("1500");
+  await dialog().getByRole("button", { name: "Add bill" }).click();
+  await toast("Bill 142 added");
+  await dialog().getByRole("cell", { name: "₹1,500.00" }).first().waitFor();
+  await shot("previous-bills");
+  await dialog().getByLabel("Close").click();
+  eq(Number(one("select balance from customers where name = 'Sharma Kirana'")) - before, 150000, "balance includes the previous bill");
+  eq(one("select count(*) from sales where sold_on = '2026-09-12'"), 0, "no invoice or stock change for an old bill");
+
+  const d = new Date(Date.now() - 3 * 86400_000);
+  const earlier = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  await page.keyboard.press("F1");
+  await L("Name on bill").fill("Late entry");
+  await addLine("van", 1);
+  await page.locator("#invoice-date").fill(earlier);
+  await page.getByText("Earlier date").waitFor();
+  await saveInvoice();
+  await savedNo();
+  await newInvoice();
+  eq(one("select sold_on from sales order by id desc limit 1"), earlier, "invoice carries the earlier date");
+  eq(one("select paid_on from payments order by id desc limit 1"), earlier, "its payment is on that date too");
+});
+
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {
   eq(one(`select count(*) from products p where (select coalesce(sum(qty_m),0) from stock_batches where product_id = p.id) - p.shortfall_m <> (select coalesce(sum(qty_m),0) from stock_movements where product_id = p.id)`), 0, "stock drift");
   eq(one("select count(*) from stock_batches where qty_m < 0 or qty_m % 1000 <> 0"), 0, "negative or fractional batches");
-  eq(one(`select count(*) from customers c where c.balance <> c.opening_due + (select coalesce(sum(due_amount),0) from sales where customer_id = c.id and status = 'completed')`), 0, "customer balance drift");
+  eq(one(`select count(*) from customers c where c.balance <> c.opening_due + (select coalesce(sum(due_amount),0) from sales where customer_id = c.id and status = 'completed') + (select coalesce(sum(due),0) from previous_bills where customer_id = c.id)`), 0, "customer balance drift");
   eq(one(`select count(*) from suppliers s where s.balance <> s.opening_due + (select coalesce(sum(due_amount),0) from purchases where supplier_id = s.id and status = 'completed')`), 0, "supplier balance drift");
   eq(one("select count(*) - count(distinct invoice_no) from sales"), 0, "duplicate invoice numbers");
   eq(one("pragma integrity_check"), "ok", "database integrity");

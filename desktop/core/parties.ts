@@ -54,7 +54,7 @@ define("customers.save", ANYONE, zParty.extend({ city: zOptText(80), credit_limi
 });
 
 define("customers.delete", MANAGERS, z.object({ id: zId }), (ctx, a) => {
-  if (ctx.db.get("select 1 from sales where customer_id = ? union all select 1 from payments where customer_id = ? limit 1", a.id, a.id)) {
+  if (ctx.db.get("select 1 from sales where customer_id = ? union all select 1 from payments where customer_id = ? union all select 1 from previous_bills where customer_id = ? limit 1", a.id, a.id, a.id)) {
     throw new AppError("This customer has bills or payments on record, so they cannot be deleted. Mark them inactive instead.", "conflict");
   }
   ctx.db.run("delete from customers where id = ?", a.id);
@@ -95,9 +95,9 @@ define("customers.collect", ANYONE, z.object({
   if (a.amount > c.balance) throw new AppError(`${c.name} owes ₹${(c.balance / 100).toFixed(2)}; you cannot record more than that.`);
   const paidOn = a.paid_on ?? ctx.today;
   if (paidOn > ctx.today) throw new AppError("The payment date cannot be in the future.");
-  const insert = (saleId: number | null, amount: number) =>
-    ctx.db.run(`insert into payments (group_ref, customer_id, sale_id, kind, method, amount, reference, note, paid_on, created_at, created_by)
-                values (?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?)`, a.client_ref, c.id, saleId, a.method, amount, a.reference, a.note, paidOn, ctx.now.toISOString(), ctx.user.id);
+  const insert = (saleId: number | null, amount: number, previousBillId: number | null = null) =>
+    ctx.db.run(`insert into payments (group_ref, customer_id, sale_id, previous_bill_id, kind, method, amount, reference, note, paid_on, created_at, created_by)
+                values (?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?)`, a.client_ref, c.id, saleId, previousBillId, a.method, amount, a.reference, a.note, paidOn, ctx.now.toISOString(), ctx.user.id);
   let left = a.amount;
   const toOpening = Math.min(left, c.opening_due);
   if (toOpening > 0) {
@@ -105,11 +105,21 @@ define("customers.collect", ANYONE, z.object({
     ctx.db.run("update customers set opening_due = opening_due - ? where id = ?", toOpening, c.id);
     left -= toOpening;
   }
-  for (const s of ctx.db.all<{ id: number; due_amount: number }>("select id, due_amount from sales where customer_id = ? and status = 'completed' and due_amount > 0 order by sold_on, id", c.id)) {
+  // Then previous bills and invoices together, oldest date first.
+  const dues = [
+    ...ctx.db.all<{ id: number; due: number; on: string }>("select id, due, bill_date as \"on\" from previous_bills where customer_id = ? and due > 0", c.id).map((b) => ({ ...b, kind: "previous" as const })),
+    ...ctx.db.all<{ id: number; due: number; on: string }>("select id, due_amount as due, sold_on as \"on\" from sales where customer_id = ? and status = 'completed' and due_amount > 0", c.id).map((s) => ({ ...s, kind: "sale" as const })),
+  ].sort((x, y) => x.on.localeCompare(y.on) || (x.kind === y.kind ? x.id - y.id : x.kind === "previous" ? -1 : 1));
+  for (const d of dues) {
     if (left <= 0) break;
-    const pay = Math.min(left, s.due_amount);
-    insert(s.id, pay);
-    ctx.db.run("update sales set due_amount = due_amount - ?, paid_total = paid_total + ? where id = ?", pay, pay, s.id);
+    const pay = Math.min(left, d.due);
+    if (d.kind === "previous") {
+      insert(null, pay, d.id);
+      ctx.db.run("update previous_bills set due = due - ? where id = ?", pay, d.id);
+    } else {
+      insert(d.id, pay);
+      ctx.db.run("update sales set due_amount = due_amount - ?, paid_total = paid_total + ? where id = ?", pay, pay, d.id);
+    }
     left -= pay;
   }
   if (left > 0) throw new Error("customer balance does not match unpaid invoices");
@@ -118,7 +128,7 @@ define("customers.collect", ANYONE, z.object({
 });
 
 export interface LedgerEntry { date: string; at: string; type: string; ref: string; debit: number; credit: number; balance: number }
-const RANK = ["Opening balance", "Invoice", "Purchase", "Payment received", "Payment made", "Credit note (return)", "Refund paid", "Refund received", "Invoice cancelled", "Purchase cancelled"];
+const RANK = ["Opening balance", "Previous bill", "Invoice", "Purchase", "Payment received", "Payment made", "Credit note (return)", "Refund paid", "Refund received", "Invoice cancelled", "Purchase cancelled"];
 function finishLedger(rows: Omit<LedgerEntry, "balance">[], from?: string | null, to?: string | null) {
   // Oldest first; things recorded at the same moment read in a natural order (invoice, then its payment).
   rows.sort((x, y) => x.date.localeCompare(y.date) || x.at.localeCompare(y.at) || RANK.indexOf(x.type) - RANK.indexOf(y.type));
@@ -148,14 +158,18 @@ export function customerLedger(ctx: Ctx, customerId: number, from?: string | nul
     }
   }
   for (const p of ctx.db.all<{ kind: string; method: string; amount: number; paid_on: string; created_at: string; invoice_no: string | null; reference: string | null }>(
-    "select p.*, s.invoice_no from payments p left join sales s on s.id = p.sale_id where p.customer_id = ?", customerId)) {
+    "select p.*, coalesce(s.invoice_no, pb.bill_no) as invoice_no from payments p left join sales s on s.id = p.sale_id left join previous_bills pb on pb.id = p.previous_bill_id where p.customer_id = ?", customerId)) {
     const ref = [p.invoice_no, p.method.toUpperCase(), p.reference].filter(Boolean).join(" · ");
     if (p.kind === "refund") rows.push({ date: p.paid_on, at: p.created_at, type: "Refund paid", ref, debit: p.amount, credit: 0 });
     else rows.push({ date: p.paid_on, at: p.created_at, type: "Payment received", ref, debit: 0, credit: p.amount });
   }
   for (const r of ctx.db.all<{ credit_note_no: string; total: number; returned_on: string; created_at: string }>(
     "select r.* from sale_returns r join sales s on s.id = r.sale_id where s.customer_id = ?", customerId)) {
+    // (credit notes; previous bills are added below)
     rows.push({ date: r.returned_on, at: r.created_at, type: "Credit note (return)", ref: r.credit_note_no, debit: 0, credit: r.total });
+  }
+  for (const b of ctx.db.all<{ bill_no: string; bill_date: string; created_at: string; amount: number }>("select * from previous_bills where customer_id = ?", customerId)) {
+    rows.push({ date: b.bill_date, at: b.created_at, type: "Previous bill", ref: b.bill_no, debit: b.amount, credit: 0 });
   }
   return { party: c, ...finishLedger(rows, from, to) };
 }
@@ -243,4 +257,39 @@ define("expenses.delete", MANAGERS, z.object({ id: zId }), (ctx, a) => {
   if (!e) throw new AppError("Expense not found.", "not_found");
   ctx.db.run("delete from expenses where id = ?", a.id);
   audit(ctx, "expense.delete", "expense", a.id, e);
+});
+
+// ------------------------------------------------------------- previous bills
+// Bills a customer still owes from before this app was used. They count towards the customer's
+// balance and ledger and are settled by payments, oldest first. They do not touch stock or GST:
+// those bills were already issued and their goods already left before the opening stock was entered.
+define("previousBills.list", ANYONE, z.object({ customer_id: zId }), (ctx, a) =>
+  ctx.db.all("select * from previous_bills where customer_id = ? order by bill_date, id", a.customer_id));
+
+define("previousBills.add", MANAGERS, z.object({
+  client_ref: zRef, customer_id: zId, bill_no: zText(40).min(1, "Enter the bill number"), bill_date: zDate,
+  amount: zMoney.min(1, "Enter the amount still owed"), note: zOptText(200),
+}), (ctx, a) => {
+  const dup = ctx.db.get("select * from previous_bills where client_ref = ?", a.client_ref);
+  if (dup) return dup;
+  const c = ctx.db.get<Party>("select * from customers where id = ?", a.customer_id);
+  if (!c) throw new AppError("Customer not found.", "not_found");
+  if (a.bill_date > ctx.today) throw new AppError("The bill date cannot be in the future.");
+  if (ctx.db.get("select 1 from previous_bills where customer_id = ? and bill_no = ? collate nocase", c.id, a.bill_no)) {
+    throw new AppError(`Bill ${a.bill_no} is already entered for ${c.name}.`, "conflict");
+  }
+  const { id } = ctx.db.run(`insert into previous_bills (client_ref, customer_id, bill_no, bill_date, amount, due, note, created_by, created_at)
+                             values (?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.client_ref, c.id, a.bill_no, a.bill_date, a.amount, a.amount, a.note, ctx.user.id, ctx.now.toISOString());
+  ctx.db.run("update customers set balance = balance + ? where id = ?", a.amount, c.id);
+  audit(ctx, "previous_bill.add", "customer", c.id, { bill_no: a.bill_no, bill_date: a.bill_date, amount: a.amount });
+  return ctx.db.get("select * from previous_bills where id = ?", id);
+});
+
+define("previousBills.delete", MANAGERS, z.object({ id: zId }), (ctx, a) => {
+  const b = ctx.db.get<{ id: number; customer_id: number; amount: number; due: number; bill_no: string }>("select * from previous_bills where id = ?", a.id);
+  if (!b) throw new AppError("Bill not found.", "not_found");
+  if (b.due !== b.amount) throw new AppError("A payment has already been recorded against this bill, so it cannot be removed.", "conflict");
+  ctx.db.run("delete from previous_bills where id = ?", b.id);
+  ctx.db.run("update customers set balance = balance - ? where id = ?", b.amount, b.customer_id);
+  audit(ctx, "previous_bill.delete", "customer", b.customer_id, { bill_no: b.bill_no, amount: b.amount });
 });

@@ -24,6 +24,7 @@ are enforced. See [ARCHITECTURE.md](ARCHITECTURE.md#numbers) for how money and q
 | `sales`, `sale_items` | Invoices and lines (customer snapshot; unit snapshot; quantity in the unit sold and in base units; rate, list rate and price source; discount; GST split; cost) |
 | `sale_item_batches` | Which batches each invoice line took, how much, at what cost, and how much has come back |
 | `sale_returns`, `sale_return_items` | Credit notes: quantity returned per line, its condition (restock / damaged / melted / expired), value, how it was settled |
+| `previous_bills` | Bills owed from before the app: customer, old bill number (unique per customer), date, amount, `due` still unpaid. No stock or GST effect |
 | `payments` | Money received from or refunded to customers: kind (`sale`, `collection`, `refund`), method, amount, invoice or opening balance |
 | `supplier_payments` | Money paid to or refunded by suppliers |
 | `expenses`, `expense_categories` | Running costs |
@@ -46,7 +47,7 @@ Stock movement reasons: `opening`, `purchase`, `purchase_cancel`, `sale`, `sale_
 ## Invariants the tests check after every scenario
 
 - For each product: sum of batch quantities − shortfall = sum of its stock movements.
-- For each customer: `balance` = `opening_due` + unpaid amounts on their completed invoices = the ledger's closing balance.
+- For each customer: `balance` = `opening_due` + unpaid amounts on their completed invoices + `due` on their previous bills = the ledger's closing balance.
 - For each supplier: the same, with purchases.
 - For each invoice: sum of line totals + round-off = invoice total.
 

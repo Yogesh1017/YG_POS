@@ -1,12 +1,12 @@
 "use client";
-import { BookOpen, HandCoins, Pencil, Plus, Tag, Trash2, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { BookOpen, FileClock, HandCoins, Pencil, Plus, Tag, Trash2, Users } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Page } from "@/components/app-shell";
 import { LedgerDialog, PartyDialog, PaymentDialog } from "@/components/party";
 import { ProductCombo, productLabel } from "@/components/pickers";
-import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, EmptyState, Input, PageHeader, Select, Spinner, td, th } from "@/components/ui";
-import { api, errorText, useApi } from "@/lib/api";
+import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, td, th } from "@/components/ui";
+import { api, errorText, formatDate, newRef, today, useApi } from "@/lib/api";
 import { formatINR, paiseToDecimal, parseRupees } from "@/lib/money";
 import { useShop } from "@/lib/session";
 import type { Customer, Product } from "@/lib/types";
@@ -17,7 +17,7 @@ export default function CustomersPage() {
   const [q, setQ] = useState("");
   const [onlyDues, setOnlyDues] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
-  const [dialog, setDialog] = useState<{ type: "edit" | "pay" | "ledger" | "prices" | "delete"; customer: Customer | null } | null>(null);
+  const [dialog, setDialog] = useState<{ type: "edit" | "pay" | "ledger" | "prices" | "previous" | "delete"; customer: Customer | null } | null>(null);
   const close = () => setDialog(null);
   const done = () => { close(); void customers.reload(); };
 
@@ -51,6 +51,7 @@ export default function CustomersPage() {
                     <td className={`${td} whitespace-nowrap text-right`}>
                       {c.balance > 0 && <Button size="sm" onClick={() => setDialog({ type: "pay", customer: c })}><HandCoins className="size-4" /> Receive</Button>}{" "}
                       <Button size="sm" variant="ghost" title="Ledger" aria-label={`Ledger of ${c.name}`} onClick={() => setDialog({ type: "ledger", customer: c })}><BookOpen className="size-4" /></Button>
+                      {canManage && <Button size="sm" variant="ghost" title="Previous bills (before this app)" aria-label={`Previous bills of ${c.name}`} onClick={() => setDialog({ type: "previous", customer: c })}><FileClock className="size-4" /></Button>}
                       {canManage && <Button size="sm" variant="ghost" title="Special prices" aria-label={`Special prices for ${c.name}`} onClick={() => setDialog({ type: "prices", customer: c })}><Tag className="size-4" /></Button>}
                       <Button size="sm" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => setDialog({ type: "edit", customer: c })}><Pencil className="size-4" /></Button>
                       {canManage && <Button size="sm" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => setDialog({ type: "delete", customer: c })}><Trash2 className="size-4" /></Button>}
@@ -66,6 +67,7 @@ export default function CustomersPage() {
       {dialog?.type === "pay" && <PaymentDialog kind="customers" party={dialog.customer!} onClose={close} onSaved={done} />}
       {dialog?.type === "ledger" && <LedgerDialog kind="customers" party={dialog.customer!} onClose={close} />}
       {dialog?.type === "prices" && <PricesDialog customer={dialog.customer!} onClose={close} />}
+      {dialog?.type === "previous" && <PreviousBillsDialog customer={dialog.customer!} onClose={() => { close(); void customers.reload(); }} />}
       <ConfirmDialog open={dialog?.type === "delete"} danger title="Delete customer?" confirmLabel="Delete" onClose={close} message={<>Delete <b>{dialog?.customer?.name}</b>? Customers with invoices or payments cannot be deleted — mark them inactive instead.</>}
         onConfirm={async () => { try { await api("customers.delete", { id: dialog!.customer!.id }); toast.success("Customer deleted"); done(); } catch (e) { toast.error(errorText(e)); } }} />
     </Page>
@@ -105,6 +107,69 @@ function PricesDialog({ customer, onClose }: { customer: Customer; onClose: () =
             <tr key={p.unit_id}><td className={td}>{p.product_name}</td><td className={td}>{p.unit_name}</td><td className={`${td} num text-right text-muted`}>{formatINR(p.list_price)}</td><td className={`${td} num text-right font-medium`}>{formatINR(p.price)}</td>
               <td className={`${td} text-right`}><Button size="sm" variant="ghost" aria-label={`Remove special price for ${p.product_name} ${p.unit_name}`} onClick={() => void save(p.unit_id, null)}><Trash2 className="size-4" /></Button></td></tr>
           ))}</tbody>
+        </table>
+      )}
+    </Dialog>
+  );
+}
+
+interface PreviousBill { id: number; bill_no: string; bill_date: string; amount: number; due: number; note: string | null }
+
+/** Bills this customer still owes from before the app was used: entered by date and number, settled by payments. */
+function PreviousBillsDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const bills = useApi<PreviousBill[]>("previousBills.list", { customer_id: customer.id });
+  const [v, setV] = useState({ bill_no: "", bill_date: "", amount: "", note: "" });
+  const [ref, setRef] = useState(newRef);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    const amount = parseRupees(v.amount);
+    if (!v.bill_no.trim()) return setError("Enter the bill number.");
+    if (!v.bill_date) return setError("Enter the bill date.");
+    if (amount === null || amount <= 0) return setError("Enter the amount still owed on this bill.");
+    setError("");
+    setBusy(true);
+    try {
+      await api("previousBills.add", { client_ref: ref, customer_id: customer.id, bill_no: v.bill_no.trim(), bill_date: v.bill_date, amount, note: v.note });
+      toast.success(`Bill ${v.bill_no.trim()} added`);
+      setV({ bill_no: "", bill_date: v.bill_date, amount: "", note: "" });
+      setRef(newRef());
+      await bills.reload();
+    } catch (err) { setError(errorText(err)); }
+    finally { setBusy(false); }
+  };
+  const remove = async (b: PreviousBill) => {
+    if (!window.confirm(`Remove bill ${b.bill_no}?`)) return;
+    try { await api("previousBills.delete", { id: b.id }); await bills.reload(); } catch (err) { toast.error(errorText(err)); }
+  };
+  const owed = (bills.data ?? []).reduce((s, b) => s + b.due, 0);
+  return (
+    <Dialog open onClose={onClose} wide title={`Previous bills — ${customer.name}`}>
+      <p className="mb-4 text-sm text-muted">Bills this customer still owes from before you used this app. They are added to the customer&apos;s balance and ledger, and payments settle them oldest first. They do not change stock or GST, because those bills were already issued.</p>
+      <form onSubmit={add} noValidate className="mb-4 grid gap-3 rounded-lg bg-surface-2 p-3 sm:grid-cols-[8rem_10rem_9rem_1fr_auto] sm:items-end">
+        <Field label="Bill no">{(p) => <Input {...p} autoFocus className="num" value={v.bill_no} onChange={(e) => setV({ ...v, bill_no: e.target.value })} />}</Field>
+        <Field label="Bill date">{(p) => <Input {...p} type="date" max={today()} value={v.bill_date} onChange={(e) => setV({ ...v, bill_date: e.target.value })} />}</Field>
+        <Field label="Still owed (₹)">{(p) => <Input {...p} className="num" inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />}</Field>
+        <Field label="Note (optional)">{(p) => <Input {...p} maxLength={200} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />}</Field>
+        <Button type="submit" variant="primary" loading={busy}>Add bill</Button>
+        {error && <p role="alert" className="text-sm text-danger sm:col-span-5">{error}</p>}
+      </form>
+      {bills.error ? <ErrorNote onRetry={bills.reload}>{bills.error}</ErrorNote> : !bills.data ? <Spinner /> : bills.data.length === 0 ? <p className="py-6 text-center text-sm text-muted">No previous bills entered.</p> : (
+        <table className="w-full text-sm">
+          <thead><tr><th className={th}>Bill no</th><th className={th}>Date</th><th className={`${th} text-right`}>Amount</th><th className={`${th} text-right`}>Still owed</th><th className={th}>Note</th><th className={th} /></tr></thead>
+          <tbody className="divide-y divide-border">
+            {bills.data.map((b) => (
+              <tr key={b.id}>
+                <td className={`${td} num font-medium`}>{b.bill_no}</td><td className={td}>{formatDate(b.bill_date)}</td>
+                <td className={`${td} num text-right`}>{formatINR(b.amount)}</td>
+                <td className={`${td} num text-right`}>{b.due > 0 ? <span className="text-warn">{formatINR(b.due)}</span> : <Badge tone="success">Paid</Badge>}</td>
+                <td className={`${td} text-muted`}>{b.note}</td>
+                <td className={`${td} text-right`}>{b.due === b.amount && <Button size="sm" variant="ghost" aria-label={`Remove bill ${b.bill_no}`} onClick={() => void remove(b)}><Trash2 className="size-4" /></Button>}</td>
+              </tr>
+            ))}
+            <tr className="font-semibold"><td className={td} colSpan={3}>Still owed on previous bills</td><td className={`${td} num text-right`}>{formatINR(owed)}</td><td colSpan={2} /></tr>
+          </tbody>
         </table>
       )}
     </Dialog>
