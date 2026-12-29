@@ -345,7 +345,7 @@ await step("a draft invoice survives a reload; the app survives being killed mid
   await page.getByRole("button", { name: "Clear" }).click();
 });
 
-await step("cashier: can bill at normal rates; a hand-typed rate or selling beyond stock needs a manager's password", async () => {
+await step("cashier: can bill at normal rates; a hand-typed rate needs a manager's password, selling beyond stock does not", async () => {
   await signOut();
   await signIn("sunil", "cashier-pass");
   expect((await page.getByRole("navigation").getByRole("link", { name: "Products" }).count()) === 0, "cashier has no Products screen");
