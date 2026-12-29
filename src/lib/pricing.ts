@@ -13,3 +13,10 @@ export function resolvePrice(listPrice: number, tiers: Tier[], customerPrice: nu
   if (best) return { price: best.price, source: "tier" };
   return { price: listPrice, source: "list" };
 }
+
+/** The customer would pay more than the printed price for one base unit, GST counted. */
+export function aboveMrp(p: { mrp: number | null; base_price: number; tax_rate_bp: number; price_includes_tax: number | boolean }, gst: boolean): boolean {
+  if (!p.mrp) return false;
+  const pays = gst && !p.price_includes_tax ? Math.round((p.base_price * (10000 + p.tax_rate_bp)) / 10000) : p.base_price;
+  return pays > p.mrp;
+}

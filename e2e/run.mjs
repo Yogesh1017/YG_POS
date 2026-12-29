@@ -143,7 +143,7 @@ await step("products: brand, then a product packed 10 pcs to a box and 12 boxes 
   await L("Pack size", d).fill("100 ml");
   await L("HSN code", d).fill("2105");
   await L("GST %", d).fill("18");
-  await L("Rate for 1 pcs (₹)", d).fill("10");
+  await L("Selling price for 1 pcs (₹)", d).fill("10");
   await L("Cost of 1 pcs (₹)", d).fill("7");
   await d.getByRole("button", { name: /Add packing unit/ }).click();
   await L("Packing unit", d).fill("Box");
@@ -169,6 +169,30 @@ await step("products: brand, then a product packed 10 pcs to a box and 12 boxes 
   eq(JSON.stringify(sql("select name, factor_m, sale_price from product_units order by factor_m").map((u) => [u.name, u.factor_m, u.sale_price])), JSON.stringify([["pcs", 1000, 1000], ["Box", 10000, 9500], ["Carton", 120000, 108000]]), "units");
   await page.getByRole("cell", { name: "5 Carton", exact: true }).waitFor();   // 600 pcs shown in its packing
   await shot("products");
+});
+
+await step("products from Excel: the list is checked first; duplicates and rows with mistakes are not added", async () => {
+  await page.getByRole("button", { name: "Add from Excel" }).click();
+  const d = dialog();
+  await d.getByLabel("Product sheet").setInputFiles(path.join(root, "tests/fixtures/products.xlsx"));
+  await d.getByText("4 ready to add").waitFor();
+  await d.getByText("1 duplicate skipped").waitFor();
+  await d.getByText("2 to correct in the sheet").waitFor();
+  await d.getByText("Not used from the sheet: Pieces per box, Check.").waitFor();
+  eq(one("select count(*) from products"), 1, "the check saves nothing");
+  await d.getByLabel("Add Frosty Mango Bar 60 ml").uncheck();
+  await shot("import");
+  await d.getByRole("button", { name: "Add 3 products" }).click();
+  await toast("3 products added");
+  eq(JSON.stringify(sql("select pack_size, mrp from products where name = 'Vanilla' order by mrp").map((p) => [p.pack_size, p.mrp])), JSON.stringify([["50 ml", 1000], ["80 ml", 2000]]), "MRP saved, both pack sizes kept");
+  eq(one("select count(*) from stock_movements where product_id > 1"), 0, "no stock from the list");
+  // leave the shop as it was for the steps below
+  for (const name of ["Vanilla", "Vanilla", "Choco <Chip> Sundae"]) {
+    await page.getByLabel(`Delete ${name}`, { exact: true }).first().click();
+    await dialog().getByRole("button", { name: "Delete" }).click();
+    await dialog().waitFor({ state: "detached" });
+  }
+  eq(one("select count(*) from products"), 1, "removed again");
 });
 
 await step("customers and suppliers: add a shop with a credit limit and opening balance, and a supplier", async () => {
@@ -221,6 +245,7 @@ await step("billing by keyboard: customer, product, quantity, Enter — 2 carton
   await addLine("van", 2);
   eq(await total(), "₹2,549.00", "2 x 1080 + 18% = 2548.80, rounded");
   await page.getByText("= 240 pcs").waitFor();
+  expect(!/stock/i.test(await page.locator("main").innerText()), "billing shows nothing about stock");
   await page.getByText(/will be added to Sharma Kirana's balance/).waitFor();
   await shot("billing");
   await saveInvoice();

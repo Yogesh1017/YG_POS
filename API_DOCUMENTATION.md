@@ -34,6 +34,7 @@ Roles: **A** = anyone signed in, **M** = owner or manager, **O** = owner, **P** 
 | `brands.*`, `categories.*`, `expense_categories.*` (`list`, `save`, `delete`) | A / M | Simple lists |
 | `products.list` | A | Products with units, quantity prices, stock on hand, expired and sellable quantities |
 | `products.save` | M | Create or update a product, its packing units, rates and quantity prices; optional opening stock for a new product |
+| `products.import` | M | Add up to 1,000 products. `dry_run: true` reports per row `ok`, `duplicate` or `error` and saves nothing; `false` saves all or none |
 | `products.delete` | M | Only for products with no stock or invoice history |
 | `stock.adjust` | M | `add` (opening stock / count correction), `remove` (damaged / melted / expired / correction, optionally from one batch), or `set` (counted quantity) |
 | `stock.batches`, `stock.movements`, `stock.expiring` | A | Batches on hand, movement history, expired and soon-to-expire batches |
@@ -51,7 +52,7 @@ Roles: **A** = anyone signed in, **M** = owner or manager, **O** = owner, **P** 
   "bill_discount": 10000,
   "items": [ { "product_id": 3, "unit_id": 9, "qty_m": 2000, "unit_price": 108000, "discount": 0 } ],
   "payments": [ { "method": "cash", "amount": 100000, "reference": null } ],
-  "approved": ["price", "stock", "credit"],   // what the user confirmed after a needs_approval reply
+  "approved": ["price", "credit"],   // what the user confirmed after a needs_approval reply
   "approver": { "username": "…", "password": "…" }   // when a cashier is billing
 }
 ```

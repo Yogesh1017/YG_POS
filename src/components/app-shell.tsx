@@ -68,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="px-4 pt-4 pb-3">
         <div className="truncate font-semibold tracking-tight">{settings.business_name}</div>
         <div className="truncate text-xs text-muted">{user.display_name} · {role}</div>
+        {process.env.NEXT_PUBLIC_YGPOS_TEST === "1" && <div className="mt-2 rounded-md bg-warn-soft px-2 py-1 text-xs font-medium text-warn">Test copy. Nothing here reaches the shop&apos;s POS.</div>}
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2" aria-label="Main">
         {NAV.filter((n) => n.roles.includes(role)).map((n) => (

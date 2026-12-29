@@ -29,6 +29,7 @@ process payments: cash, UPI, card and bank payments are recorded, not collected.
 | --- | --- |
 | **Invoices** | Keyboard-first wholesale invoice screen. Pick the customer, type a product, choose box or carton, enter the quantity. Final invoice number at once (`INV/26-27/1`), restarting each financial year |
 | **Packing units** | Each product is counted in its smallest unit (piece, cup, kg…). Boxes and cartons are set per product, e.g. 1 carton = 12 boxes = 120 pieces. Selling 2 cartons takes 240 pieces from stock |
+| **Products from Excel** | Add many products at once from an .xlsx or CSV sheet; the list is checked and shown first, duplicates are skipped |
 | **Pricing** | A rate per packing unit, quantity prices ("₹1,050 a carton from 5 cartons"), special rates per customer. A hand-typed rate needs an owner or manager |
 | **Customer credit** | Paid, part-paid and credit invoices; credit limits; opening balances; payments applied to the oldest dues first; a ledger and printable statement per customer |
 | **Stock** | Batches with expiry dates, oldest expiry sold first, expired stock blocked from sale; write-offs for damaged, melted and expired goods; stock counts and full history |
@@ -59,7 +60,7 @@ In daily use by the business it was built for. See [CHANGELOG.md](CHANGELOG.md) 
   composition scheme are not supported.
 - The Windows installer is not code-signed, so Windows shows an "unknown publisher" warning.
 
-Not included: online payments, multiple branches, freezer-wise stock, product import from Excel,
+Not included: online payments, multiple branches, freezer-wise stock,
 returns to suppliers, customer advance payments.
 
 ## Trying it

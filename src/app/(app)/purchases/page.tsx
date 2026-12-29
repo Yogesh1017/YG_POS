@@ -92,6 +92,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     let err = "";
     if (qtyM === null) err = "quantity"; else if (rate === null) err = "rate"; else if (disc === null) err = "discount";
     else if (baseM === null || (product.qty_decimals === 0 && qtyM % 1000 !== 0)) err = "whole quantity";
+    else if (gst && product.gst_pending && r.gst.trim() === "") err = "GST %";
     else if (!Number.isFinite(rateBp) || rateBp < 0 || rateBp > 10000) err = "GST %";
     else if (product.track_expiry && !r.expiry) err = "expiry date";
     const amounts = err ? null : computeLine({ qtyMilli: qtyM!, unitPricePaise: rate!, discountPaise: disc!, taxRateBp: gst ? rateBp : 0, priceIncludesTax: inclusive }, true);
@@ -106,7 +107,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const add = (p: Product) => {
     const unit = p.units.find((u) => u.is_default_purchase && u.is_active) ?? p.units.find((u) => u.is_active)!;
     const key = newRef();
-    setRows((rs) => [...rs, { key, productId: p.id, unitId: unit.id, qty: "", rate: "", disc: "", gst: String(p.tax_rate_bp / 100), batch: "", mfg: "", expiry: "" }]);
+    setRows((rs) => [...rs, { key, productId: p.id, unitId: unit.id, qty: "", rate: "", disc: "", gst: p.gst_pending ? "" : String(p.tax_rate_bp / 100), batch: "", mfg: "", expiry: "" }]);
     focusQty.current = key;
   };
 

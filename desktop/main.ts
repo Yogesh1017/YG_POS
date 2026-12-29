@@ -11,6 +11,13 @@ const ORIGIN = "app://ygpos";
 const WINDOW_TINT = "#f4f2ec";
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
+/** The test copy is a separate app with its own data folder, so it can sit beside the real one and never touch it. */
+const TEST_COPY = process.env.YGPOS_BUILD === "test";
+if (TEST_COPY) {
+  app.setName("YG POS TEST");
+  app.setPath("userData", path.join(app.getPath("appData"), "YG POS TEST"));
+}
+
 let core: Core | null = null;
 let win: BrowserWindow | null = null;
 let backupTimer: NodeJS.Timeout | null = null;
@@ -75,7 +82,7 @@ function registerIpc(): void {
 
 function createWindow(): void {
   win = new BrowserWindow({
-    width: 1366, height: 800, minWidth: 1024, minHeight: 640, show: false, title: "YG POS", backgroundColor: WINDOW_TINT,
+    width: 1366, height: 800, minWidth: 1024, minHeight: 640, show: false, title: TEST_COPY ? "YG POS TEST" : "YG POS", backgroundColor: WINDOW_TINT,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   // The window only ever shows the app itself.
@@ -83,6 +90,7 @@ function createWindow(): void {
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(ORIGIN)) e.preventDefault(); });
   win.once("ready-to-show", () => { win?.maximize(); win?.show(); });
   win.on("closed", () => { win = null; });
+  if (TEST_COPY) win.on("page-title-updated", (e) => e.preventDefault());
   void win.loadURL(`${ORIGIN}/`);
 }
 

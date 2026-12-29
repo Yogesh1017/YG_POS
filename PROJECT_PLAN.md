@@ -37,7 +37,7 @@ kept as an archived reference.
 - ✅ Brand, flavour, pack size, category, SKU, barcode, HSN, GST rate
 - ✅ Base unit with any number of packing units; whole-number rule for counted goods; decimals for weighed goods
 - ✅ Unit rates, quantity prices, customer rates; a used unit's size is frozen
-- ⬜ Import from Excel/CSV
+- ✅ Import from Excel/CSV
 
 **Invoices**
 - ✅ Customer selection, product search, barcode entry, unit, quantity, rate, line and bill discount
@@ -82,7 +82,7 @@ kept as an archived reference.
 
 ## Possible next steps
 
-In order of likely value: product import from Excel, purchase returns, customer advance payments,
+In order of likely value: purchase returns, customer advance payments,
 GST export for the accountant, a code-signed installer.
 
 ## Risks that remain

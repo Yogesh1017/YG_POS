@@ -174,17 +174,24 @@ export class Core {
     } catch (e) {
       if (e instanceof AppError) return { ok: false, error: { code: e.code, message: e.message, data: e.data } };
       const msg = e instanceof Error ? e.message : String(e);
-      // Constraint messages raised by our own triggers are already readable.
-      if (/Countable products|cannot be edited|cannot be deleted/.test(msg)) return { ok: false, error: { code: "invalid", message: msg } };
-      if (/UNIQUE constraint failed: products\.sku/.test(msg)) return { ok: false, error: { code: "conflict", message: "Another product already uses this SKU." } };
-      if (/UNIQUE constraint failed: products\.barcode/.test(msg)) return { ok: false, error: { code: "conflict", message: "Another product already uses this barcode." } };
-      if (/UNIQUE constraint failed: users\.username/.test(msg)) return { ok: false, error: { code: "conflict", message: "That username is already taken." } };
-      if (/UNIQUE constraint failed/.test(msg)) return { ok: false, error: { code: "conflict", message: "That name is already in use." } };
-      if (/FOREIGN KEY constraint failed/.test(msg)) return { ok: false, error: { code: "conflict", message: "This record is used elsewhere and cannot be removed." } };
+      const known = constraintError(msg);
+      if (known) return { ok: false, error: known };
       console.error(`[core] ${method} failed:`, e);
       return { ok: false, error: { code: "internal", message: `Something went wrong and nothing was saved. (${msg})` } };
     }
   }
+}
+
+/** A readable version of a database constraint failure, or null when it is something unexpected. */
+export function constraintError(msg: string): { code: string; message: string } | null {
+  // Constraint messages raised by our own triggers are already readable.
+  if (/Countable products|cannot be edited|cannot be deleted/.test(msg)) return { code: "invalid", message: msg };
+  if (/UNIQUE constraint failed: products\.sku/.test(msg)) return { code: "conflict", message: "Another product already uses this SKU." };
+  if (/UNIQUE constraint failed: products\.barcode/.test(msg)) return { code: "conflict", message: "Another product already uses this barcode." };
+  if (/UNIQUE constraint failed: users\.username/.test(msg)) return { code: "conflict", message: "That username is already taken." };
+  if (/UNIQUE constraint failed/.test(msg)) return { code: "conflict", message: "That name is already in use." };
+  if (/FOREIGN KEY constraint failed/.test(msg)) return { code: "conflict", message: "This record is used elsewhere and cannot be removed." };
+  return null;
 }
 
 export const methodNames = (): string[] => [...handlers.keys()];

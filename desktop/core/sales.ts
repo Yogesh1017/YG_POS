@@ -3,7 +3,7 @@ import { resolvePrice } from "../../src/lib/pricing";
 import { computeSale, distributeDiscount, lineGross, type LineInput } from "../../src/lib/tax";
 import { toBaseM } from "../../src/lib/units";
 import { ANYONE, MANAGERS, audit, authoriser, define, zApprover, type Ctx } from "./core";
-import { costOf, getProduct, printName, sellableM, stockBack, stockOut, type Allocation, type ProductRow } from "./stock";
+import { costOf, getProduct, printName, stockBack, stockOut, type Allocation } from "./stock";
 import { AppError, divRound, fyOf, zDate, zId, zMethod, zMoney, zOptText, zQtyM, zRef } from "./util";
 
 interface Settings { gst_registered: number; state_code: string | null; round_off_total: number; invoice_prefix: string }
@@ -35,8 +35,8 @@ const zSale = z.object({
   bill_discount: zMoney.default(0),
   items: z.array(z.object({ product_id: zId, unit_id: zId, qty_m: zQtyM, unit_price: zMoney, discount: zMoney.default(0) })).min(1, "Add at least one item").max(500),
   payments: z.array(z.object({ method: zMethod, amount: zMoney.min(1), reference: zOptText(80) })).max(6).default([]),
-  /** Things the user has confirmed after being warned: manual prices, selling beyond stock, exceeding the credit limit. */
-  approved: z.array(z.enum(["price", "stock", "credit"])).default([]),
+  /** Things the user has confirmed after being warned: manual prices, exceeding the credit limit. */
+  approved: z.array(z.enum(["price", "credit"])).default([]),
   approver: zApprover,
   /** Invoice date, for entering an earlier invoice late. Owner or manager only; defaults to today. */
   sold_on: zDate.nullish(),
@@ -66,7 +66,7 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
   const interstate = !!settings.gst_registered && !!customer?.state_code && !!settings.state_code && customer.state_code !== settings.state_code;
 
   // ---- price every line the way the rules say, and note anything that needs an owner/manager
-  const problems: { type: "price" | "stock" | "credit"; message: string }[] = [];
+  const problems: { type: "price" | "credit"; message: string }[] = [];
   const lines = a.items.map((it, i) => {
     const product = getProduct(ctx, it.product_id);
     const unit = ctx.db.get<Unit>("select * from product_units where id = ? and product_id = ?", it.unit_id, it.product_id);
@@ -78,6 +78,9 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
     const tiers = ctx.db.all<{ min_qty_m: number; price: number }>("select min_qty_m, price from price_tiers where unit_id = ?", unit.id);
     const special = customer ? ctx.db.get<{ price: number }>("select price from customer_prices where customer_id = ? and unit_id = ?", customer.id, unit.id)?.price : undefined;
     const rule = resolvePrice(unit.sale_price, tiers, special, it.qty_m);
+    // A product can be listed before its rate or GST is known. It must never go out free or untaxed by accident.
+    if (settings.gst_registered && product.gst_pending) throw new AppError(`Line ${i + 1}: ${product.name} has no GST rate yet. Set it in Products & stock before billing.`);
+    if (it.unit_price === 0 && rule.price === 0) throw new AppError(`Line ${i + 1}: ${product.name} has no selling rate per ${unit.name} yet. Type the rate, or set it in Products & stock.`);
     const manual = it.unit_price !== rule.price;
     if (manual) problems.push({ type: "price", message: `${product.name}: rate ₹${(it.unit_price / 100).toFixed(2)} per ${unit.name} instead of ₹${(rule.price / 100).toFixed(2)}` });
     const gross = lineGross(it.qty_m, it.unit_price);
@@ -103,17 +106,8 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
     problems.push({ type: "credit", message: `${customer.name} would owe ₹${((customer.balance + due) / 100).toFixed(2)}, over their credit limit of ₹${(customer.credit_limit / 100).toFixed(2)}` });
   }
 
-  // ---- stock check, per product across all lines
-  const needed = new Map<number, { product: ProductRow; qty: number }>();
-  for (const l of lines) {
-    const n = needed.get(l.product.id) ?? { product: l.product, qty: 0 };
-    n.qty += l.baseQtyM;
-    needed.set(l.product.id, n);
-  }
-  for (const n of needed.values()) {
-    const have = Math.max(sellableM(dctx, n.product.id), 0);
-    if (n.qty > have) problems.push({ type: "stock", message: `${n.product.name}: ${n.qty / 1000} ${n.product.base_unit} billed, ${have / 1000} in stock` });
-  }
+  // Stock is not checked here: a bill always goes through. Anything sold beyond the stock on record is
+  // kept as a shortfall on the product, which shows as minus on the stock screens.
 
   // ---- anything unusual must be confirmed, and by someone allowed to
   if (problems.length > 0) {

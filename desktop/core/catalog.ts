@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ANYONE, MANAGERS, audit, define, type Ctx } from "./core";
+import { ANYONE, MANAGERS, audit, constraintError, define, type Ctx } from "./core";
+import { aboveMrp } from "../../src/lib/pricing";
 import { getProduct, stockIn } from "./stock";
 import { AppError, zBool, zBoolD, zDate, zId, zMoney, zOptText, zQtyM, zText } from "./util";
 
@@ -54,6 +55,10 @@ const zProduct = z.object({
   flavour: zOptText(80), pack_size: zOptText(40), sku: zOptText(60), barcode: zOptText(60),
   hsn_code: zOptText(8).refine((v) => v === null || /^[0-9]{4,8}$/.test(v), "HSN/SAC is 4 to 8 digits"),
   tax_rate_bp: z.number().int().min(0).max(10000),
+  /** The GST rate is not known yet. The product can be listed and bought, but not billed on a GST invoice. */
+  gst_pending: zBoolD(false),
+  /** Price printed on the pack for one base unit, GST included. For information: bills use the selling rate. */
+  mrp: zMoney.nullish().transform((v) => v || null),
   price_includes_tax: zBool,
   base_unit: zText(20).min(1, "Base unit is required"),
   qty_decimals: z.union([z.literal(0), z.literal(3)]),
@@ -68,14 +73,15 @@ const zProduct = z.object({
   opening: z.object({ qty_m: zQtyM, batch_no: zOptText(40), expiry_date: zDate.nullish() }).nullish(),
 });
 
-define("products.save", MANAGERS, zProduct, (ctx, a) => {
+/** Create or update one product with its packing. Runs inside the caller's transaction. */
+function saveProduct(ctx: Ctx, a: z.output<typeof zProduct>): number {
   const names = [a.base_unit, ...a.units.map((u) => u.name)].map((n) => n.toLowerCase());
   if (new Set(names).size !== names.length) throw new AppError("Each unit of a product needs a different name.");
   for (const u of a.units) {
     if (u.factor_m <= 1000 && a.qty_decimals === 0) throw new AppError(`"${u.name}" must hold more than one ${a.base_unit}.`);
     if (a.qty_decimals === 0 && u.factor_m % 1000 !== 0) throw new AppError(`"${u.name}" must hold a whole number of ${a.base_unit}.`);
   }
-  const cols = ["name", "brand_id", "category_id", "flavour", "pack_size", "sku", "barcode", "hsn_code", "tax_rate_bp", "price_includes_tax",
+  const cols = ["name", "brand_id", "category_id", "flavour", "pack_size", "sku", "barcode", "hsn_code", "tax_rate_bp", "gst_pending", "mrp", "price_includes_tax",
     "base_unit", "qty_decimals", "track_expiry", "low_stock_m", "cost4", "description", "is_active"] as const;
   const values = cols.map((c) => a[c] ?? null);
   const now = ctx.now.toISOString();
@@ -140,7 +146,71 @@ define("products.save", MANAGERS, zProduct, (ctx, a) => {
       batch_no: a.opening.batch_no, expiry_date: a.opening.expiry_date });
   }
   audit(ctx, a.id ? "product.update" : "product.create", "product", id);
-  return loadProducts(ctx, "where p.id = ?", id)[0];
+  return id;
+}
+define("products.save", MANAGERS, zProduct, (ctx, a) => loadProducts(ctx, "where p.id = ?", saveProduct(ctx, a))[0]);
+
+// ------------------------------------------------------- many products at once
+// A list never carries stock or cost: those come from purchases and stock entries.
+const zImportRow = zProduct.omit({ id: true, brand_id: true, category_id: true, opening: true, cost4: true }).extend({ brand: zOptText(80), category: zOptText(80) });
+export interface ImportResult { index: number; status: "ok" | "duplicate" | "error"; message: string | null; warnings: string[] }
+
+/** The same words in a different case or spacing ("100 ml", "100ML") are the same product. */
+const plain = (...parts: (string | number | null | undefined)[]) => parts.map((p) => String(p ?? "").toLowerCase().replace(/\s+/g, "")).join("|");
+
+/**
+ * Add a list of products. With `dry_run` nothing is saved: it reports what would happen to each row,
+ * by really saving it under the same rules and then undoing everything. Without it, the list is saved
+ * as a whole, and any row that is not fit to be added stops all of it.
+ */
+define("products.import", MANAGERS, z.object({ rows: z.array(z.unknown()).min(1, "The list has no products").max(1000, "Add at most 1,000 products at a time"), dry_run: z.boolean() }), (ctx, a) => {
+  const gst = !!ctx.db.get<{ gst_registered: number }>("select gst_registered from settings where id = 1")!.gst_registered;
+  const seen = new Map<string, string>(), loose = new Map<string, { brand: string; where: string }[]>();
+  const remember = (p: { brand: unknown; name: string; flavour: unknown; pack_size: unknown }, where: string) => {
+    const brand = String(p.brand ?? ""), rest = plain(p.name, p.flavour as string, p.pack_size as string);
+    seen.set(`${plain(brand)}|${rest}`, where);
+    loose.set(rest, [...(loose.get(rest) ?? []), { brand, where }]);
+  };
+  for (const p of ctx.db.all<{ brand: string | null; name: string; flavour: string | null; pack_size: string | null; is_active: number }>(
+    "select b.name as brand, p.name, p.flavour, p.pack_size, p.is_active from products p left join brands b on b.id = p.brand_id")) remember(p, p.is_active ? "already in your products" : "already in your products, marked inactive");
+  const named = (table: "brands" | "categories", name: string | null) => name === null ? null
+    : ctx.db.get<{ id: number }>(`select id from ${table} where name = ? collate nocase`, name)?.id ?? ctx.db.run(`insert into ${table} (name) values (?)`, name).id;
+
+  const results: ImportResult[] = [];
+  const run = () => a.rows.forEach((raw, index) => {
+    const add = (status: ImportResult["status"], message: string | null, warnings: string[] = []) => void results.push({ index, status, message, warnings });
+    const parsed = zImportRow.safeParse(raw);
+    if (!parsed.success) return add("error", parsed.error.issues[0].message);
+    const { brand, category, ...row } = parsed.data;
+    const rest = plain(row.name, row.flavour, row.pack_size), where = seen.get(`${plain(brand)}|${rest}`);
+    if (where) return add("duplicate", `This is ${where}`);
+    const warnings: string[] = [];
+    const twin = (loose.get(rest) ?? []).find((t) => !t.brand !== !brand);
+    if (twin) warnings.push(`The same name and pack size is ${twin.where}${twin.brand ? ` under ${twin.brand}` : " without a brand"}`);
+    if ([row.base_price, ...row.units.map((u) => u.sale_price)].some((p) => p === 0)) warnings.push("No selling rate yet");
+    if (aboveMrp(row, gst)) warnings.push("The selling price is above the MRP");
+    if (gst && row.gst_pending) warnings.push("No GST rate yet");
+    try {
+      ctx.db.tx(() => saveProduct(ctx, { ...row, brand_id: named("brands", brand), category_id: named("categories", category), cost4: 0 }));
+    } catch (e) {
+      const known = e instanceof AppError ? e.message : constraintError(e instanceof Error ? e.message : String(e))?.message;
+      if (!known) throw e;
+      return add("error", known);
+    }
+    remember({ brand, ...row }, `the same as row ${index + 1} of this list`);
+    add("ok", null, warnings);
+  });
+
+  if (a.dry_run) {
+    const undo = new Error("dry run");
+    try { ctx.db.tx(() => { run(); throw undo; }); } catch (e) { if (e !== undo) throw e; }
+    return { saved: 0, results };
+  }
+  run();
+  const bad = results.find((r) => r.status !== "ok");
+  if (bad) throw new AppError(`Nothing was added. Product ${bad.index + 1} of the list: ${bad.message}.`, "conflict");
+  audit(ctx, "product.import", "product", null, { count: results.length });
+  return { saved: results.length, results };
 });
 
 define("products.delete", MANAGERS, z.object({ id: zId }), (ctx, a) => {

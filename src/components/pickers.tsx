@@ -62,7 +62,7 @@ export function Combo<T>({ items, text, keyOf, render, onPick, placeholder, labe
   );
 }
 
-export function ProductCombo({ products, onPick, inputRef, autoFocus, showPrice = true }: { products: Product[]; onPick: (p: Product) => void; inputRef?: Ref<HTMLInputElement>; autoFocus?: boolean; showPrice?: boolean }) {
+export function ProductCombo({ products, onPick, inputRef, autoFocus, showPrice = true, showStock = true }: { products: Product[]; onPick: (p: Product) => void; inputRef?: Ref<HTMLInputElement>; autoFocus?: boolean; showPrice?: boolean; showStock?: boolean }) {
   const active = useMemo(() => products.filter((p) => p.is_active), [products]);
   return (
     <Combo items={active} keyOf={(p) => p.id} onPick={onPick} inputRef={inputRef} autoFocus={autoFocus} label="Search products" max={15}
@@ -75,8 +75,8 @@ export function ProductCombo({ products, onPick, inputRef, autoFocus, showPrice 
           <span className="flex items-center justify-between gap-4">
             <span><span className="font-medium">{productLabel(p)}</span>{p.flavour && <span className="text-muted"> · {p.flavour}</span>}</span>
             <span className="num shrink-0 text-xs text-muted">
-              <span className={p.sellable_m <= 0 ? "text-danger" : p.sellable_m <= p.low_stock_m ? "text-warn" : ""}>{formatStock(p.sellable_m, p.base_unit, p.units)}</span>
-              {showPrice && unit && <> · {formatINR(unit.sale_price)}/{unit.name}</>}
+              {showStock && <span className={p.sellable_m <= 0 ? "text-danger" : p.sellable_m <= p.low_stock_m ? "text-warn" : ""}>{formatStock(p.sellable_m, p.base_unit, p.units)}</span>}
+              {showPrice && unit && <>{showStock && " · "}{unit.sale_price > 0 ? `${formatINR(unit.sale_price)}/${unit.name}` : <span className="text-warn">no rate</span>}</>}
             </span>
           </span>
         );

@@ -97,24 +97,29 @@ describe("upgrading an existing 1.1.0 database", () => {
     const { createCore } = await import("../desktop/core");
     const { readdirSync } = await import("node:fs");
     const path = await import("node:path");
-    const v2 = MIGRATIONS.pop()!;                           // pretend this is version 1.1.0
+    const v2 = MIGRATIONS.splice(1);                           // pretend this is version 1.1.0
     let shop;
     try {
       shop = newShop();
-      const p = cup(shop);
-      addStock(shop, p.id, 600);
+      // written straight into the old tables: today's product form saves columns 1.1.0 did not have
+      const db = shop.core.db;
+      const id = db.run("insert into products (name, hsn_code, tax_rate_bp, base_unit, cost4, created_at, updated_at) values ('Vanilla Cup', '2105', 1800, 'pcs', 70000, '2026-11-01', '2026-11-01')").id;
+      db.run("insert into product_units (product_id, name, factor_m, sale_price, is_base) values (?, 'pcs', 1000, 1000, 1)", id);
+      const carton = db.run("insert into product_units (product_id, name, factor_m, sale_price) values (?, 'Carton', 120000, 108000)", id).id;
+      addStock(shop, id, 600);
       const c = customer(shop);
-      shop.ok(shop.cashier, "sales.create", { client_ref: ref(), customer_id: c.id, items: [line(p, p.carton, 1, 1080)], payments: [] });
+      shop.ok(shop.cashier, "sales.create", { client_ref: ref(), customer_id: c.id, items: [line({ id }, carton, 1, 1080)], payments: [] });
       expect(shop.core.db.version).toBe(1);
       shop.core.close();
     } finally {
-      MIGRATIONS.push(v2);                                  // now install 1.2.0
+      MIGRATIONS.push(...v2);                                  // now install 1.2.0
     }
     const core = createCore({ dataDir: shop.dir, clock: () => new Date("2026-11-16T12:00:00") });
-    expect(core.db.version).toBe(2);
+    expect(core.db.version).toBe(MIGRATIONS.length);
     expect(readdirSync(path.join(shop.dir, "backups")).some((f) => f.includes("pre-upgrade"))).toBe(true);
     expect(core.db.get<any>("select count(*) as n from sales")!.n).toBe(1);
     expect(core.db.get<any>("select balance from customers")!.balance).toBe(R(1274));
+    expect(core.db.get<any>("select tax_rate_bp, gst_pending, mrp from products")).toEqual({ tax_rate_bp: 1800, gst_pending: 0, mrp: null }); // products already in the shop stay billable
     const token = (core.call("auth.login", { username: "yogesh", password: "owner-pass" }, null) as any).data.token;
     const r = core.call("previousBills.add", { client_ref: ref(), customer_id: 1, bill_no: "77", bill_date: "2026-08-01", amount: R(300) }, token);
     expect(r.ok).toBe(true);

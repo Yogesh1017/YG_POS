@@ -238,6 +238,7 @@ describe("backup, verification and restore", () => {
     bill();
     const old = backupNow(shop.core, "manual").file;
     shop.core.close();
+    const shipped = MIGRATIONS.length;
     MIGRATIONS.push("alter table customers add column route text; create table delivery_routes (id integer primary key, name text not null) strict;");
     try {
       const upgraded = createCore({ dataDir: shop.dir });                        // the app was updated: existing data is migrated
@@ -253,7 +254,7 @@ describe("backup, verification and restore", () => {
       MIGRATIONS.pop();
       expect(() => createCore({ dataDir: shop.dir })).toThrow(/newer version of YG POS/);
     } finally {
-      if (MIGRATIONS.length > 1) MIGRATIONS.pop();
+      MIGRATIONS.length = shipped;
     }
   });
 

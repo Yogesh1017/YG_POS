@@ -246,31 +246,36 @@ describe("invoice numbers", () => {
 });
 
 describe("stock safety when billing", () => {
-  it("selling more than the stock on record needs approval, and is tracked as a shortfall", () => {
+  it("a bill always saves, whatever the stock says; what was missing is tracked as a shortfall", () => {
     const shop = newShop();
     const p = cup(shop);
     addStock(shop, p.id, 100);
-    const sale = { client_ref: ref(), items: [line(p, p.carton, 1, 1080)], payments: [{ method: "cash", amount: R(1274) }] };
-    const refused = shop.fail(shop.manager, "sales.create", sale);
-    expect(refused.code).toBe("needs_approval");
-    expect(refused.data.problems[0]).toMatchObject({ type: "stock", message: "Vanilla Cup: 120 pcs billed, 100 in stock" });
-    expect(stockOf(shop, p.id)).toBe(100);
-    shop.ok(shop.manager, "sales.create", { ...sale, approved: ["stock"] });
+    // a cashier can do it, with no approval and nothing about stock in the reply
+    shop.ok(shop.cashier, "sales.create", { client_ref: ref(), items: [line(p, p.carton, 1, 1080)], payments: [{ method: "cash", amount: R(1274) }] });
     expect(stockOf(shop, p.id)).toBe(-20);
     expect(shop.sql("select qty_m from stock_batches where product_id = ?", p.id)[0].qty_m).toBe(0); // no batch ever goes negative
-    addStock(shop, p.id, 50, { reason: "adjustment" });   // the next stock-in settles the 20 first
-    expect(stockOf(shop, p.id)).toBe(30);
+    shop.ok(shop.cashier, "sales.create", { client_ref: ref(), items: [line(p, p.pcs, 5, 10)], payments: [{ method: "cash", amount: R(59) }] });
+    expect(stockOf(shop, p.id)).toBe(-25);                // still saves when it is already below zero
+    addStock(shop, p.id, 50, { reason: "adjustment" });   // the next stock-in settles the 25 first
+    expect(stockOf(shop, p.id)).toBe(25);
     expect(checkBooks(shop)).toEqual([]);
   });
-  it("many bills competing for the last units can never sell the same stock twice", () => {
+  it("many bills for the last units never use the same stock twice", () => {
     const shop = newShop();
     const p = cup(shop);
     addStock(shop, p.id, 50);
     const results = Array.from({ length: 12 }, () => shop.core.call("sales.create", { client_ref: ref(), items: [line(p, p.box, 1, 95)], payments: [{ method: "cash", amount: R(112) }] }, shop.cashier));
-    expect(results.filter((r) => r.ok)).toHaveLength(5);
-    expect(results.filter((r) => !r.ok && r.error.code === "needs_approval")).toHaveLength(7);
-    expect(stockOf(shop, p.id)).toBe(0);
+    expect(results.filter((r) => r.ok)).toHaveLength(12);
+    expect(shop.sql("select sum(qty_m) as q from sale_item_batches where batch_id is not null")[0].q).toBe(Q(50));
+    expect(stockOf(shop, p.id)).toBe(-70);
     expect(checkBooks(shop)).toEqual([]);
+  });
+  it("a price or credit limit still needs approval when stock is short", () => {
+    const shop = newShop();
+    const p = cup(shop);
+    const refused = shop.fail(shop.cashier, "sales.create", { client_ref: ref(), items: [line(p, p.box, 1, 80)], payments: [{ method: "cash", amount: R(94) }] });
+    expect(refused.code).toBe("needs_approval");
+    expect(refused.data.problems.map((x: any) => x.type)).toEqual(["price"]);
   });
   it("takes the earliest-expiring batch first, costs the bill from the batches used, and never sells expired stock", () => {
     const shop = newShop();
@@ -285,12 +290,15 @@ describe("stock safety when billing", () => {
     const used = shop.sql("select b.batch_no, x.qty_m from sale_item_batches x join stock_batches b on b.id = x.batch_id order by x.id");
     expect(used).toEqual([{ batch_no: "SOON", qty_m: 20000 }, { batch_no: "LATE", qty_m: 5000 }]);
     expect(s.cost_total).toBe(R(20 * 6 + 5 * 8));
-    expect(shop.fail(shop.cashier, "sales.create", { client_ref: ref(), items: [line(p, p.pcs, 30, 10)], payments: [{ method: "cash", amount: R(354) }] }).data.problems[0].message).toMatch(/25 in stock/);
+    // more than what is still good: the expired batch is left alone, and the missing 5 are a shortfall
+    shop.ok(shop.cashier, "sales.create", { client_ref: ref(), items: [line(p, p.pcs, 30, 10)], payments: [{ method: "cash", amount: R(354) }] });
+    expect(shop.sql("select qty_m from stock_batches where batch_no = 'GONE'")[0].qty_m).toBe(Q(40));
+    expect(shop.sql("select shortfall_m from products")[0].shortfall_m).toBe(Q(5));
     // expired stock stays visible until someone writes it off
     const gone = shop.ok<any[]>(shop.owner, "stock.expiring", { days: 0 });
     expect(gone).toHaveLength(1);
     shop.ok(shop.manager, "stock.adjust", { product_id: p.id, mode: "remove", qty_m: Q(40), reason: "expired", batch_id: gone[0].id });
-    expect(shop.ok<any[]>(shop.owner, "products.list")[0]).toMatchObject({ on_hand_m: 25000, expired_m: 0 });
+    expect(shop.ok<any[]>(shop.owner, "products.list")[0]).toMatchObject({ on_hand_m: -5000, expired_m: 0 });
     expect(checkBooks(shop)).toEqual([]);
   });
 });

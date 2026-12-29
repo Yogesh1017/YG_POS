@@ -12,7 +12,7 @@ are enforced. See [ARCHITECTURE.md](ARCHITECTURE.md#numbers) for how money and q
 | `users` | Username, name, role (`owner` / `manager` / `cashier`), password hash, active flag |
 | `doc_counters` | Last number issued per series (`invoice`, `credit_note`) and financial year |
 | `brands`, `categories` | Names |
-| `products` | Name, brand, category, flavour, pack size, SKU, barcode, HSN, GST rate, rate-includes-GST flag, **base unit**, counted or weighed, expiry tracking, low-stock level, latest cost, shortfall |
+| `products` | Name, brand, category, flavour, pack size, SKU, barcode, HSN, MRP, GST rate (or that it is still to be set), rate-includes-GST flag, **base unit**, counted or weighed, expiry tracking, low-stock level, latest cost, shortfall |
 | `product_units` | Packing units: name, `factor_m` (base units inside), rate, default-for-sale / purchase flags, active flag. One row per product is the base unit |
 | `price_tiers` | Quantity prices: unit, minimum quantity, rate |
 | `customers` | Shop name, contact, phone, GSTIN, state, address, credit limit, opening balance, `opening_due`, `balance` |

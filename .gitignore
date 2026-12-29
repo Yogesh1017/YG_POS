@@ -44,4 +44,5 @@ next-env.d.ts
 # desktop build output and local data
 /dist-desktop/
 /release/
+/release-test/
 /.data/

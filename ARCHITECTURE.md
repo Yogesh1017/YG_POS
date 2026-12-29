@@ -94,8 +94,8 @@ needs an owner or manager.
 `sales.create` does all of this inside a single SQLite transaction, so it happens completely or not at all:
 
 1. Validate the request and price every line by the rules.
-2. Compute totals; check payments, the credit limit and stock.
-3. If anything needs approval (manual rate, stock shortfall, credit limit), stop unless it was
+2. Compute totals; check payments and the credit limit.
+3. If anything needs approval (manual rate, credit limit), stop unless it was
    confirmed by someone allowed to — a cashier supplies an owner/manager's username and password.
 4. Take the next invoice number.
 5. Save the invoice and lines; take stock from batches, earliest expiry first; record which batches
@@ -110,7 +110,7 @@ repeated submit (same `client_ref`) returns the first result instead of creating
 invoice keeps its number. The invoice register report lists every number and flags any that are
 missing — which can only follow restoring an older backup.
 
-**Selling beyond recorded stock.** With approval, the excess is recorded as a shortfall on the
+**Selling beyond recorded stock.** Billing never stops or warns about stock. The excess is recorded as a shortfall on the
 product rather than driving a batch negative. The next stock-in settles the shortfall first.
 
 ## Roles
@@ -118,7 +118,7 @@ product rather than driving a batch negative. The next stock-in settles the shor
 | | Owner | Manager | Cashier |
 | --- | --- | --- | --- |
 | Invoices at list / quantity / customer rates; add customers; record payments; view invoices | ✓ | ✓ | ✓ |
-| Manual rates; approve stock shortfall and credit-limit excess | ✓ | ✓ | with an approver |
+| Manual rates; approve credit-limit excess | ✓ | ✓ | with an approver |
 | Products, stock, purchases, suppliers, expenses; cancel invoices; returns; reports; customer rates, limits, opening balances | ✓ | ✓ | |
 | Take a backup | ✓ | ✓ | |
 | Business settings, users, restore a backup, audit log | ✓ | | |

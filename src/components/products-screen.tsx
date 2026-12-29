@@ -1,16 +1,21 @@
 "use client";
-import { Package, Pencil, Plus, Tags, Trash2, X } from "lucide-react";
+import { FileSpreadsheet, Package, Pencil, Plus, Tags, Trash2, X } from "lucide-react";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Page } from "@/components/app-shell";
 import { productLabel } from "@/components/pickers";
+import { ProductImportDialog } from "@/components/product-import";
 import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, EmptyState, Field, Input, Select, Spinner, td, th } from "@/components/ui";
 import { api, errorText, useApi } from "@/lib/api";
 import { COMMON_GST_RATES } from "@/lib/gst";
 import { formatINR, paiseToDecimal, parseQty, parseRupees } from "@/lib/money";
+import { aboveMrp } from "@/lib/pricing";
 import { useShop } from "@/lib/session";
 import type { Named, Product, Tier } from "@/lib/types";
 import { formatQtyM, formatStock } from "@/lib/units";
+
+/** Listed, but it cannot be billed as it is: a packing without a rate, or no GST rate. */
+const incomplete = (p: Product, gst: boolean): boolean => (gst && !!p.gst_pending) || p.units.some((u) => u.is_active && u.sale_price === 0);
 
 /** "Products" tab of Products & stock. `header` is the shared page header with the tabs. */
 export function ProductsTab({ header }: { header: ReactNode }) {
@@ -24,15 +29,18 @@ export function ProductsTab({ header }: { header: ReactNode }) {
   const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const [lists, setLists] = useState<"brands" | "categories" | null>(null);
 
   const rows = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return (products.data ?? []).filter((p) => {
       const text = [p.brand_name, p.name, p.flavour, p.pack_size, p.sku, p.barcode].filter(Boolean).join(" ").toLowerCase();
-      return (showInactive || p.is_active) && (!brand || String(p.brand_id) === brand) && (!category || String(p.category_id) === category) && words.every((w) => text.includes(w));
+      return (showInactive || p.is_active) && (!onlyIncomplete || incomplete(p, gst)) && (!brand || String(p.brand_id) === brand) && (!category || String(p.category_id) === category) && words.every((w) => text.includes(w));
     });
-  }, [products.data, q, brand, category, showInactive]);
+  }, [products.data, q, brand, category, showInactive, onlyIncomplete, gst]);
+  const incompleteCount = (products.data ?? []).filter((p) => p.is_active && incomplete(p, gst)).length;
 
   if (!products.data || !brands.data || !categories.data) return <Spinner />;
   return (
@@ -43,6 +51,7 @@ export function ProductsTab({ header }: { header: ReactNode }) {
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setLists("brands")}><Tags className="size-4" /> Brands</Button>
           <Button onClick={() => setLists("categories")}><Tags className="size-4" /> Categories</Button>
+          <Button onClick={() => setImporting(true)}><FileSpreadsheet className="size-4" /> Add from Excel</Button>
           <Button variant="primary" onClick={() => setEditing("new")}><Plus className="size-4" /> Add product</Button>
         </div>
       </div>
@@ -51,6 +60,7 @@ export function ProductsTab({ header }: { header: ReactNode }) {
         <Select className="w-40" aria-label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)}><option value="">All brands</option>{brands.data.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
         <Select className="w-44" aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{categories.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         <Checkbox label="Show inactive" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+        {(incompleteCount > 0 || onlyIncomplete) && <Checkbox label={`Needs a rate or GST (${incompleteCount})`} checked={onlyIncomplete} onChange={(e) => setOnlyIncomplete(e.target.checked)} />}
       </div>
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
@@ -61,7 +71,7 @@ export function ProductsTab({ header }: { header: ReactNode }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-2/60"><tr>
-                <th className={th}>Product</th><th className={th}>Category</th><th className={th}>Packing and rates</th>{gst && <th className={`${th} text-right`}>GST</th>}<th className={`${th} text-right`}>Stock</th><th className={th}><span className="sr-only">Actions</span></th>
+                <th className={th}>Product</th><th className={th}>Category</th><th className={`${th} text-right`}>MRP</th><th className={th}>Packing and selling price</th>{gst && <th className={`${th} text-right`}>GST</th>}<th className={`${th} text-right`}>Stock</th><th className={th}><span className="sr-only">Actions</span></th>
               </tr></thead>
               <tbody className="divide-y divide-border">
                 {rows.map((p) => (
@@ -71,12 +81,13 @@ export function ProductsTab({ header }: { header: ReactNode }) {
                       <div className="num text-xs text-muted">{[p.flavour, p.sku && `SKU ${p.sku}`, p.barcode, p.hsn_code && `HSN ${p.hsn_code}`].filter(Boolean).join(" · ")}</div>
                     </td>
                     <td className={`${td} text-muted`}>{p.category_name}</td>
+                    <td className={`${td} num text-right`}>{p.mrp ? formatINR(p.mrp) : ""}</td>
                     <td className={`${td} num text-xs`}>
                       {p.units.filter((u) => u.is_active).map((u) => (
-                        <div key={u.id}><span className="font-medium">{u.name}</span>{!u.is_base && <span className="text-muted"> = {formatQtyM(u.factor_m)} {p.base_unit}</span>} · {formatINR(u.sale_price)}{u.tiers.length > 0 && <span className="text-primary"> · {u.tiers.length} qty price{u.tiers.length > 1 ? "s" : ""}</span>}</div>
+                        <div key={u.id}><span className="font-medium">{u.name}</span>{!u.is_base && <span className="text-muted"> = {formatQtyM(u.factor_m)} {p.base_unit}</span>} · {u.sale_price > 0 ? formatINR(u.sale_price) : <span className="text-warn">no rate</span>}{u.tiers.length > 0 && <span className="text-primary"> · {u.tiers.length} qty price{u.tiers.length > 1 ? "s" : ""}</span>}</div>
                       ))}
                     </td>
-                    {gst && <td className={`${td} num text-right text-muted`}>{p.tax_rate_bp / 100}%{p.price_includes_tax ? " incl." : ""}</td>}
+                    {gst && <td className={`${td} num text-right text-muted`}>{p.gst_pending ? <span className="text-warn">not set</span> : <>{p.tax_rate_bp / 100}%{p.price_includes_tax ? " incl." : ""}</>}</td>}
                     <td className={`${td} num text-right`}><span className={p.sellable_m <= 0 ? "text-danger" : p.sellable_m <= p.low_stock_m ? "text-warn" : ""}>{formatStock(p.on_hand_m, p.base_unit, p.units)}</span></td>
                     <td className={`${td} whitespace-nowrap text-right`}>
                       <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}><Pencil className="size-4" /></Button>
@@ -89,6 +100,7 @@ export function ProductsTab({ header }: { header: ReactNode }) {
           </div>
         )}
       </Card>
+      {importing && <ProductImportDialog onClose={() => setImporting(false)} onSaved={() => { setImporting(false); void products.reload(); void brands.reload(); void categories.reload(); }} />}
       {editing && <ProductDialog product={editing === "new" ? null : editing} brands={brands.data} categories={categories.data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void products.reload(); }} />}
       <ConfirmDialog open={!!deleting} danger title="Delete product?" confirmLabel="Delete" onClose={() => setDeleting(null)}
         message={<>Delete <b>{deleting?.name}</b>? Products with stock or invoice history cannot be deleted — mark those inactive instead.</>}
@@ -125,10 +137,10 @@ function ProductDialog({ product: p, brands, categories, onClose, onSaved }: { p
   const base = p?.units.find((u) => u.is_base);
   const [v, setV] = useState({
     name: p?.name ?? "", brand_id: p?.brand_id ? String(p.brand_id) : "", category_id: p?.category_id ? String(p.category_id) : "", flavour: p?.flavour ?? "", pack_size: p?.pack_size ?? "",
-    sku: p?.sku ?? "", barcode: p?.barcode ?? "", hsn_code: p?.hsn_code ?? "", tax_rate: String((p?.tax_rate_bp ?? settings.default_tax_rate_bp) / 100),
+    sku: p?.sku ?? "", barcode: p?.barcode ?? "", hsn_code: p?.hsn_code ?? "", tax_rate: p?.gst_pending ? "" : String((p?.tax_rate_bp ?? settings.default_tax_rate_bp) / 100),
     price_includes_tax: p ? !!p.price_includes_tax : !!settings.prices_include_tax, base_unit: p?.base_unit ?? "pcs", weighed: p?.qty_decimals === 3,
     track_expiry: p ? !!p.track_expiry : true, low_stock: p ? formatQtyM(p.low_stock_m) : "0", cost: p ? String(p.cost4 / 10000) : "", description: p?.description ?? "", is_active: p ? !!p.is_active : true,
-    base_price: base ? paiseToDecimal(base.sale_price) : "", opening: "", opening_expiry: "", opening_batch: "",
+    mrp: p?.mrp ? paiseToDecimal(p.mrp) : "", base_price: base ? paiseToDecimal(base.sale_price) : "", opening: "", opening_expiry: "", opening_batch: "",
     sale_unit: p?.units.find((u) => u.is_default_sale)?.name ?? "", purchase_unit: p?.units.find((u) => u.is_default_purchase)?.name ?? "",
   });
   const [baseTiers, setBaseTiers] = useState<TierRow[]>(tierRows(base?.tiers ?? []));
@@ -161,6 +173,8 @@ function ProductDialog({ product: p, brands, categories, onClose, onSaved }: { p
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const basePrice = parseRupees(v.base_price || "0"), cost = v.cost.trim() === "" ? 0 : Number(v.cost), low = v.low_stock.trim() === "" ? 0 : parseQty(v.low_stock) ?? (Number(v.low_stock) === 0 ? 0 : null);
+    const mrp = v.mrp.trim() === "" ? 0 : parseRupees(v.mrp);
+    if (mrp === null) return setError(`Enter the MRP of one ${v.base_unit} in rupees.`);
     if (basePrice === null) return setError(`Enter the rate for one ${v.base_unit}.`);
     if (!Number.isFinite(cost) || cost < 0) return setError("Enter a valid cost price.");
     if (low === null) return setError("Enter a valid low-stock level.");
@@ -186,15 +200,16 @@ function ProductDialog({ product: p, brands, categories, onClose, onSaved }: { p
     try {
       await api("products.save", {
         id: p?.id ?? null, name: v.name, brand_id: v.brand_id ? Number(v.brand_id) : null, category_id: v.category_id ? Number(v.category_id) : null, flavour: v.flavour, pack_size: v.pack_size,
-        sku: v.sku, barcode: v.barcode, hsn_code: v.hsn_code, tax_rate_bp: gst ? Math.round(Number(v.tax_rate || 0) * 100) : p?.tax_rate_bp ?? 0, price_includes_tax: v.price_includes_tax,
+        sku: v.sku, barcode: v.barcode, hsn_code: v.hsn_code, tax_rate_bp: gst ? Math.round(Number(v.tax_rate || 0) * 100) : p?.tax_rate_bp ?? 0, gst_pending: gst ? v.tax_rate.trim() === "" : !!p?.gst_pending, price_includes_tax: v.price_includes_tax,
         base_unit: v.base_unit.trim(), qty_decimals: v.weighed ? 3 : 0, track_expiry: v.track_expiry, low_stock_m: low, cost4: Math.round(cost * 10000), description: v.description, is_active: v.is_active,
-        base_price: basePrice, base_tiers: bt, units: unitPayload, default_sale_unit: v.sale_unit || null, default_purchase_unit: v.purchase_unit || null, opening,
+        mrp: mrp || null, base_price: basePrice, base_tiers: bt, units: unitPayload, default_sale_unit: v.sale_unit || null, default_purchase_unit: v.purchase_unit || null, opening,
       });
       toast.success(p ? "Product updated" : "Product added");
       onSaved();
     } catch (err) { setError(errorText(err)); }
     finally { setBusy(false); }
   };
+  const overMrp = aboveMrp({ mrp: parseRupees(v.mrp), base_price: parseRupees(v.base_price) ?? 0, tax_rate_bp: Math.round(Number(v.tax_rate) * 100) || 0, price_includes_tax: v.price_includes_tax }, gst);
   const unitNames = [v.base_unit, ...units.filter((u) => u.active && u.name.trim()).map((u) => u.name.trim())];
 
   return (
@@ -209,16 +224,17 @@ function ProductDialog({ product: p, brands, categories, onClose, onSaved }: { p
           <Field label="SKU / item code" className="sm:col-span-2">{(f) => <Input {...f} className="num" value={v.sku} onChange={(e) => set("sku", e.target.value)} />}</Field>
           <Field label="Barcode (optional)" className="sm:col-span-2">{(f) => <Input {...f} className="num" value={v.barcode} onChange={(e) => set("barcode", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />}</Field>
           {gst && <Field label="HSN code" className="sm:col-span-1">{(f) => <Input {...f} className="num" inputMode="numeric" value={v.hsn_code} onChange={(e) => set("hsn_code", e.target.value)} />}</Field>}
-          {gst && <Field label="GST %" className="sm:col-span-1">{(f) => <><Input {...f} className="num" inputMode="decimal" list="gst-rates" value={v.tax_rate} onChange={(e) => set("tax_rate", e.target.value)} /><datalist id="gst-rates">{COMMON_GST_RATES.map((r) => <option key={r} value={r} />)}</datalist></>}</Field>}
+          {gst && <Field label="GST %" hint={v.tax_rate.trim() === "" ? "Needed for billing" : undefined} className="sm:col-span-1">{(f) => <><Input {...f} className="num" inputMode="decimal" list="gst-rates" value={v.tax_rate} onChange={(e) => set("tax_rate", e.target.value)} /><datalist id="gst-rates">{COMMON_GST_RATES.map((r) => <option key={r} value={r} />)}</datalist></>}</Field>}
         </div>
 
         <fieldset className="rounded-lg border border-border p-4">
           <legend className="px-1 text-sm font-semibold">Packing and rates</legend>
           <div className="grid gap-4 sm:grid-cols-6">
-            <Field label="Smallest unit you count stock in" hint="Stock is always kept in this unit." className="sm:col-span-2">{(f) => <Input {...f} list="base-units" value={v.base_unit} onChange={(e) => set("base_unit", e.target.value)} />}</Field>
+            <Field label="Smallest unit you count stock in" hint="Stock is always kept in this unit." className="sm:col-span-3">{(f) => <Input {...f} list="base-units" value={v.base_unit} onChange={(e) => set("base_unit", e.target.value)} />}</Field>
             <datalist id="base-units">{["pcs", "cup", "cone", "stick", "bar", "tub", "packet", "kg", "litre"].map((u) => <option key={u} value={u} />)}</datalist>
-            <Field label={`Rate for 1 ${v.base_unit || "unit"} (₹)`} className="sm:col-span-2">{(f) => <Input {...f} className="num" inputMode="decimal" value={v.base_price} onChange={(e) => set("base_price", e.target.value)} />}</Field>
-            <Field label={`Cost of 1 ${v.base_unit || "unit"} (₹)`} hint="Updated by purchases. Used for profit." className="sm:col-span-2">{(f) => <Input {...f} className="num" inputMode="decimal" value={v.cost} onChange={(e) => set("cost", e.target.value)} />}</Field>
+            <Field label={`MRP of 1 ${v.base_unit || "unit"} (₹)`} hint="Printed on the pack, GST included." className="sm:col-span-3">{(f) => <Input {...f} className="num" inputMode="decimal" value={v.mrp} onChange={(e) => set("mrp", e.target.value)} />}</Field>
+            <Field label={`Selling price for 1 ${v.base_unit || "unit"} (₹)`} hint={overMrp ? "This is above the MRP." : undefined} className="sm:col-span-3">{(f) => <Input {...f} className="num" inputMode="decimal" value={v.base_price} onChange={(e) => set("base_price", e.target.value)} />}</Field>
+            <Field label={`Cost of 1 ${v.base_unit || "unit"} (₹)`} hint="Updated by purchases. Used for profit." className="sm:col-span-3">{(f) => <Input {...f} className="num" inputMode="decimal" value={v.cost} onChange={(e) => set("cost", e.target.value)} />}</Field>
           </div>
           <TierEditor unit={v.base_unit || "unit"} tiers={baseTiers} onChange={setBaseTiers} />
           <div className="mt-4 space-y-3">

@@ -11,7 +11,7 @@ import { resolvePrice, type PriceSource } from "@/lib/pricing";
 import { useShop } from "@/lib/session";
 import { computeSale, distributeDiscount, lineGross, type LineInput } from "@/lib/tax";
 import { METHOD_LABELS, type Customer, type Method, type Product, type Sale, type Unit } from "@/lib/types";
-import { formatQtyM, formatStock, toBaseM } from "@/lib/units";
+import { formatQtyM, toBaseM } from "@/lib/units";
 
 interface Row { key: string; productId: number; unitId: number; qty: string; rate: string | null; disc: string }
 interface Pay { method: Method; amount: string; reference: string }
@@ -19,7 +19,7 @@ interface Draft { customerId: number | null; cashName: string; rows: Row[]; bill
 const emptyDraft = (): Draft => ({ customerId: null, cashName: "", rows: [], billDisc: "", note: "", pays: [{ method: "cash", amount: "", reference: "" }], payTouched: false, ref: newRef() });
 const DRAFT_KEY = "ygpos-invoice-draft";
 const SOURCE_LABEL: Record<PriceSource, string> = { list: "List", tier: "Qty price", customer: "Customer price", manual: "Manual" };
-interface Problem { type: "price" | "stock" | "credit"; message: string }
+interface Problem { type: "price" | "credit"; message: string }
 
 export default function BillingPage() {
   const { settings, gst, canManage } = useShop();
@@ -73,7 +73,9 @@ export default function BillingPage() {
     else if (qtyM === null) error = "Enter a quantity";
     else if (product.qty_decimals === 0 && qtyM % 1000 !== 0) error = `Whole ${unit.name} only`;
     else if (baseM === null) error = "Quantity does not convert to whole units";
+    else if (gst && product.gst_pending) error = "No GST rate yet. Set it in Products & stock";
     else if (rate === null) error = "Enter a valid rate";
+    else if (rate === 0 && (rule?.price ?? 0) === 0) error = "No selling rate yet. Type the rate";
     else if (disc === null) error = "Enter a valid discount";
     else if (disc > lineGross(qtyM, rate)) error = "Discount is more than the amount";
     return { r, product, unit, qtyM: qtyM ?? 0, rate: rate ?? 0, disc: disc ?? 0, baseM: baseM ?? 0, manual, source: (manual ? "manual" : rule?.source ?? "list") as PriceSource, rulePrice: rule?.price ?? 0, error };
@@ -88,10 +90,6 @@ export default function BillingPage() {
   const shares = distributeDiscount(afterLine, Math.min(billDisc ?? 0, afterLineTotal));
   const inputs: LineInput[] = valid.map((l, i) => ({ qtyMilli: l.qtyM, unitPricePaise: l.rate, discountPaise: l.disc + shares[i], taxRateBp: gst ? l.product!.tax_rate_bp : 0, priceIncludesTax: !!l.product!.price_includes_tax }));
   const totals = computeSale(inputs, { interstate, roundOff: !!settings.round_off_total });
-
-  // Stock needed per product across all lines, to warn before saving.
-  const needByProduct = new Map<number, number>();
-  for (const l of valid) needByProduct.set(l.product!.id, (needByProduct.get(l.product!.id) ?? 0) + l.baseM);
 
   const payAmounts = draft.pays.map((p) => (p.amount.trim() === "" ? 0 : parseRupees(p.amount)));
   // A cash sale is paid in full unless the amount was changed; a customer's bill starts as credit.
@@ -204,7 +202,7 @@ export default function BillingPage() {
             )}
           </div>
         </div>
-        <ProductCombo products={products.data} onPick={addProduct} inputRef={searchRef} />
+        <ProductCombo products={products.data} onPick={addProduct} inputRef={searchRef} showStock={false} />
       </div>
 
       {/* ---------------- lines */}
@@ -226,7 +224,6 @@ export default function BillingPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {lines.map((l, i) => {
-                const short = l.product && !l.error && (needByProduct.get(l.product.id) ?? 0) > Math.max(l.product.sellable_m, 0);
                 const last = l.unit ? lastByUnit.get(l.unit.id) : undefined;
                 const amount = l.error ? 0 : lineGross(l.qtyM, l.rate) - l.disc;
                 return (
@@ -235,9 +232,8 @@ export default function BillingPage() {
                     <td className="px-2 py-1.5">
                       <div className="font-medium">{l.product ? productLabel(l.product) : "Unknown product"}</div>
                       <div className="num text-xs text-muted">
-                        {l.product && <span className={short ? "font-medium text-danger" : ""}>Stock {formatStock(l.product.sellable_m, l.product.base_unit, l.product.units)}{short && " — not enough"}</span>}
-                        {l.unit && l.baseM > 0 && l.unit.factor_m !== 1000 && <> · = {formatQtyM(l.baseM)} {l.product!.base_unit}</>}
-                        {l.error && <span className="text-danger"> · {l.error}</span>}
+                        {l.unit && l.baseM > 0 && l.unit.factor_m !== 1000 && <span>= {formatQtyM(l.baseM)} {l.product!.base_unit}{l.error && " · "}</span>}
+                        {l.error && <span className="text-danger">{l.error}</span>}
                       </div>
                     </td>
                     <td className="px-2 py-1.5">
@@ -252,11 +248,11 @@ export default function BillingPage() {
                     </td>
                     <td className="px-2 py-1.5">
                       <Input aria-label={`Rate for line ${i + 1}`} inputMode="decimal" className={cn("num h-9 text-right", l.manual && "border-warn")} onFocus={(e) => e.target.select()}
-                        value={l.r.rate ?? paiseToDecimal(l.rate)} onChange={(e) => patchRow(l.r.key, { rate: e.target.value })}
+                        placeholder="Rate" value={l.r.rate ?? (l.rate === 0 ? "" : paiseToDecimal(l.rate))} onChange={(e) => patchRow(l.r.key, { rate: e.target.value })}
                         onBlur={() => { if (l.r.rate !== null && !l.manual) patchRow(l.r.key, { rate: null }); }}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchRef.current?.focus(); } }} />
                       <div className="mt-0.5 flex justify-end gap-1 text-[11px] text-muted">
-                        {l.manual ? <button className="text-warn underline" onClick={() => patchRow(l.r.key, { rate: null })} title="Back to the normal rate">Manual · reset to {formatPaise(l.rulePrice)}</button> : l.source !== "list" && <span className="text-primary">{SOURCE_LABEL[l.source]}</span>}
+                        {l.manual && l.rulePrice > 0 ? <button className="text-warn underline" onClick={() => patchRow(l.r.key, { rate: null })} title="Back to the normal rate">Manual · reset to {formatPaise(l.rulePrice)}</button> : l.source !== "list" && <span className="text-primary">{SOURCE_LABEL[l.source]}</span>}
                         {last && !l.manual && last.unit_price !== l.rate && <span title={`Last sold on ${formatDate(last.sold_on)}`}>last {formatPaise(last.unit_price)}</span>}
                       </div>
                     </td>
@@ -355,7 +351,7 @@ export default function BillingPage() {
 function ApprovalDialog({ problems, needsManager, busy, onClose, onApprove }: { problems: Problem[]; needsManager: boolean; busy: boolean; onClose: () => void; onApprove: (approver?: { username: string; password: string }) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const TITLES = { price: "Rate changed by hand", stock: "More than the stock on record", credit: "Over the credit limit" };
+  const TITLES = { price: "Rate changed by hand", credit: "Over the credit limit" };
   const submit = (e: FormEvent) => { e.preventDefault(); onApprove(needsManager ? { username, password } : undefined); };
   return (
     <Dialog open onClose={onClose} title="Approval needed">

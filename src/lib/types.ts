@@ -17,7 +17,7 @@ export interface Unit {
 export interface Product {
   id: number; name: string; brand_id: number | null; category_id: number | null; brand_name: string | null; category_name: string | null;
   flavour: string | null; pack_size: string | null; sku: string | null; barcode: string | null; hsn_code: string | null;
-  tax_rate_bp: number; price_includes_tax: number; base_unit: string; qty_decimals: 0 | 3; track_expiry: number; low_stock_m: number;
+  tax_rate_bp: number; /** 1 = GST rate not known yet, cannot be billed */ gst_pending: number; /** Printed price of one base unit, GST included */ mrp: number | null; price_includes_tax: number; base_unit: string; qty_decimals: 0 | 3; track_expiry: number; low_stock_m: number;
   cost4: number; shortfall_m: number; description: string | null; is_active: number;
   on_hand_m: number; expired_m: number; sellable_m: number; units: Unit[];
 }

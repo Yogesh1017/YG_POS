@@ -9,6 +9,7 @@
     "build": "next build && node scripts/build-desktop.mjs",
     "start": "electron .",
     "serve": "node dist-desktop/dev-server.js",
+    "dist:test": "node scripts/dist-test.mjs",
     "dist": "npm run build && electron-builder --win nsis --x64 --publish never",
     "lint": "eslint src desktop tests",
     "typecheck": "tsc --noEmit",

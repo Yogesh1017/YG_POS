@@ -48,6 +48,7 @@ define("purchases.create", MANAGERS, z.object({
     if (product.qty_decimals === 0 && it.qty_m % 1000 !== 0) throw new AppError(`Line ${i + 1}: ${product.name} is bought in whole ${unit.name}.`);
     const baseQtyM = toBaseM(it.qty_m, unit.factor_m);
     if (baseQtyM === null || baseQtyM <= 0) throw new AppError(`Line ${i + 1}: that quantity does not make a whole number of ${product.base_unit}.`);
+    if (gst && product.gst_pending && it.tax_rate_bp == null) throw new AppError(`Line ${i + 1}: enter the GST rate for ${product.name}.`);
     if (product.track_expiry && !it.expiry_date) throw new AppError(`Line ${i + 1}: enter the expiry date for ${product.name}.`);
     if (it.expiry_date && it.mfg_date && it.expiry_date < it.mfg_date) throw new AppError(`Line ${i + 1}: the expiry date is before the manufacturing date.`);
     const amounts = computeLine({ qtyMilli: it.qty_m, unitPricePaise: it.rate, discountPaise: it.discount, taxRateBp: it.tax_rate_bp ?? product.tax_rate_bp, priceIncludesTax: !!a.rates_include_tax }, true);

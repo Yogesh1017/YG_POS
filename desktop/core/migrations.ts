@@ -355,4 +355,8 @@ create table previous_bills (
 create index previous_bills_customer_idx on previous_bills (customer_id, bill_date);
 alter table payments add column previous_bill_id integer references previous_bills (id);
 `,
+  /* 3 — MRP; and a product can be added before its GST rate is known, but not billed until the rate is set */ `
+alter table products add column mrp integer check (mrp is null or mrp > 0);   -- printed price of ONE base unit, GST included, in paise
+alter table products add column gst_pending integer not null default 0 check (gst_pending in (0, 1));
+`,
 ];

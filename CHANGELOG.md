@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Add from Excel** (Products): add many products at once from an .xlsx or CSV sheet with Brand, Product name, Pack size, HSN code, MRP, Selling price and GST %. The list is checked and shown before anything is saved; duplicates are skipped. Stock and cost are never taken from the sheet.
+- **MRP** on every product, separate from the selling price, with a note when the selling price is above it.
+- A product can be added before its selling price or GST rate is known. It cannot be billed until they are set.
+
+### Changed
+- **New invoice no longer shows stock**, and never stops or asks for approval because of it. Stock is still kept: whatever is sold beyond the stock on record shows as minus on the stock screens. Rate and credit-limit approvals are unchanged.
+- The database is upgraded automatically on first start (a backup is taken first).
+
 ## 1.3.0 — 2026-12-01
 
 ### Changed
