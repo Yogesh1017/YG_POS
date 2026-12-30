@@ -5,7 +5,7 @@
 //   net      = gross - discount
 //   inclusive price:  taxable = round(net * 100 / (100 + rate)),  tax = net - taxable
 //   exclusive price:  taxable = net,                             tax = round(net * rate / 100)
-//   same state:  cgst = round(tax / 2), sgst = tax - cgst      other state: igst = tax
+//   same state:  cgst + sgst = tax, halved                       other state: igst = tax
 //   bill total = sum(taxable + tax), optionally rounded to the nearest rupee
 import { divRound } from "./money";
 
@@ -67,6 +67,15 @@ export function computeLine(line: LineInput, interstate: boolean): LineAmounts {
 
 export function computeSale(lines: LineInput[], opts: { interstate: boolean; roundOff: boolean }): SaleTotals {
   const computed = lines.map((l) => computeLine(l, opts.interstate));
+  // An odd paisa of tax cannot be halved. Lines of the same rate take turns in giving it to CGST
+  // and SGST, so that for each rate on the bill the two never differ by more than one paisa.
+  const ahead = new Set<number>();
+  computed.forEach((l, i) => {
+    const rate = lines[i].taxRateBp;
+    if (l.cgst === l.sgst || opts.interstate) return;
+    if (!ahead.delete(rate)) return void ahead.add(rate);
+    [l.cgst, l.sgst] = [l.sgst, l.cgst];
+  });
   const sum = (k: keyof LineAmounts) => computed.reduce((a, l) => a + l[k], 0);
   const total = sum("total");
   // nearest rupee, half up (totals are never negative)

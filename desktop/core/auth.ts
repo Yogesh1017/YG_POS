@@ -8,7 +8,7 @@ const zRole = z.enum(["manager", "cashier"]);
 
 export const zBusiness = z.object({
   business_name: zText(120).min(1, "Business name is required"),
-  legal_name: zOptText(160), phone: zOptText(20), email: zOptText(160), address: zOptText(400), city: zOptText(80),
+  legal_name: zOptText(160), phone: zOptText(40), email: zOptText(160), address: zOptText(400), city: zOptText(80),
   pincode: zOptText(6).refine((v) => v === null || /^[1-9][0-9]{5}$/.test(v), "PIN code has 6 digits"),
   state_code: zState,
   gst_registered: zBool,
@@ -16,7 +16,7 @@ export const zBusiness = z.object({
   default_tax_rate_bp: z.number().int().min(0).max(10000).default(0),
   prices_include_tax: zBoolD(false),
   round_off_total: zBoolD(true),
-  invoice_prefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,6}$/, "1–6 letters or digits").refine((v) => v !== "CN", "CN is reserved for credit notes").default("INV"),
+  invoice_prefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{0,6}$/, "Up to 6 letters or digits").refine((v) => v !== "CN", "CN is reserved for credit notes").default("INV"),
   invoice_terms: zOptText(600), bank_details: zOptText(400), receipt_footer: zOptText(300),
 }).superRefine((v, ctx) => {
   if (!v.gst_registered) return;
@@ -90,10 +90,11 @@ define("settings.update", OWNER, zBusiness, (ctx, a) => {
 });
 
 // Per-computer preferences. Only known keys are accepted.
-const CONFIG_KEYS = ["a4_printer", "thermal_printer", "thermal_width", "default_paper", "silent_print", "backup_dir_2"] as const;
+const CONFIG_KEYS = ["a4_printer", "thermal_printer", "thermal_width", "default_paper", "silent_print", "backup_dir_2", "bill_title", "bill_tagline", "bill_address"] as const;
 define("config.get", ANYONE, z.object({}), (ctx) =>
   Object.fromEntries(ctx.db.all<{ key: string; value: string }>("select key, value from config").map((r) => [r.key, r.value])));
 define("config.set", ANYONE, z.object({ key: z.enum(CONFIG_KEYS), value: z.string().max(500) }), (ctx, a) => {
+  if (a.key.startsWith("bill_") && ctx.user.role === "cashier") throw new AppError("Only an owner or manager can change what the bill says.", "forbidden");
   if (a.key === "backup_dir_2" && ctx.user.role !== "owner") throw new AppError("Only the owner can change backup settings.", "forbidden");
   ctx.db.run("insert into config (key, value) values (?, ?) on conflict (key) do update set value = excluded.value", a.key, a.value);
 });

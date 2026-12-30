@@ -333,7 +333,7 @@ export default function BillingPage() {
 
       {approval && <ApprovalDialog {...approval} busy={saving} onClose={() => setApproval(null)} onApprove={(approver) => void save(approval.problems.map((p) => p.type), approver)} />}
       {saved && (
-        <Dialog open onClose={() => { setSaved(null); reset(); }} title="Invoice saved" footer={<><SalePrintButtons sale={saved} autoFocus /><Button onClick={() => { setSaved(null); reset(); }}>New invoice</Button></>}>
+        <Dialog open onClose={() => { setSaved(null); reset(); }} title="Invoice saved" footer={<><SalePrintButtons sale={saved} autoFocus justMade /><Button onClick={() => { setSaved(null); reset(); }}>New invoice</Button></>}>
           <div className="space-y-2 text-center">
             <div className="num text-lg font-semibold">{saved.invoice_no}</div>
             <div className="text-sm text-muted">{saved.customer_name ?? "Cash sale"}</div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { C4, Q, R, addStock, checkBooks, cup, customer, newShop, product, ref, stockOf } from "./helpers";
+import { C4, Q, R, BUSINESS, addStock, checkBooks, cup, customer, newShop, product, ref, stockOf } from "./helpers";
 
 const line = (p: any, unit: number, qty: number, price: number, discount = 0) => ({ product_id: p.id, unit_id: unit, qty_m: Q(qty), unit_price: R(price), discount: R(discount) });
 
@@ -242,6 +242,24 @@ describe("invoice numbers", () => {
     const reg = shop.ok<any>(shop.owner, "reports.invoiceRegister", { fy: "26-27" });
     expect(reg.rows.map((r: any) => [r.seq, r.status])).toEqual([[1, "completed"], [2, "cancelled"], [3, "completed"]]);
     expect(reg).toMatchObject({ last_no: 3, missing: [] });
+  });
+});
+
+describe("what a bill keeps for printing", () => {
+  it("keeps the MRP of the packing sold, even when the product's MRP changes later; the number prefix can be empty", () => {
+    const shop = newShop({ ...BUSINESS, invoice_prefix: "" });
+    const p = cup(shop, { mrp: R(12) });
+    const s = shop.ok<any>(shop.owner, "sales.create", { client_ref: ref(), items: [line(p, p.box, 1, 95), line(p, p.pcs, 1, 10)], payments: [{ method: "cash", amount: R(124) }] });
+    expect(s.invoice_no).toBe("26-27/1");
+    const { units, ...rest } = shop.ok<any[]>(shop.owner, "products.list")[0];
+    shop.ok(shop.owner, "products.save", { ...rest, mrp: R(15), base_price: R(10), units: units.filter((u: any) => !u.is_base) });
+    expect(shop.ok<any>(shop.owner, "sales.get", { id: s.id }).items.map((i: any) => i.mrp)).toEqual([R(120), R(12)]);
+  });
+  it("only an owner or manager can change the wording of the bill", () => {
+    const shop = newShop();
+    expect(shop.fail(shop.cashier, "config.set", { key: "bill_title", value: "X" }).code).toBe("forbidden");
+    shop.ok(shop.manager, "config.set", { key: "bill_title", value: "TAX INVOICE" });
+    expect(shop.ok<any>(shop.cashier, "config.get").bill_title).toBe("TAX INVOICE");
   });
 });
 

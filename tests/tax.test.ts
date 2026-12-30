@@ -80,6 +80,16 @@ describe("bill totals", () => {
     expect(t.grand).toBe(29099);
     expect(t.roundOff).toBe(0);
   });
+  it("CGST and SGST stay equal over a whole bill, to the paisa, however many lines have an odd paisa of tax", () => {
+    // 24 lines of a real-looking bill, rates including 5% GST
+    const rows = [[4, 192], [2, 160], [2, 416], [4, 384], [1, 192], [1, 192], [1, 192], [2, 288], [2, 160], [1, 384], [1, 300], [1, 256], [1, 256], [3, 393.6], [3, 192], [2, 400], [2, 105], [4, 144], [2, 128], [1, 224], [1, 240], [1, 192], [1, 176], [3, 280]];
+    const t = computeSale(rows.map(([q, r]) => ({ qtyMilli: q * 1000, unitPricePaise: Math.round(r * 100), discountPaise: 0, taxRateBp: 500, priceIncludesTax: true })), { interstate: false, roundOff: true });
+    expect(t).toMatchObject({ taxable: 1085218, cgst: 27131, sgst: 27131, roundOff: 20, grand: 1139500 });
+    for (const l of t.lines) expect(l.taxable + l.cgst + l.sgst).toBe(l.total);
+    // each rate on its own, too
+    const mixed = computeSale([500, 1800, 500, 1800, 500, 1800].map((taxRateBp) => ({ qtyMilli: 1000, unitPricePaise: 1010, discountPaise: 0, taxRateBp, priceIncludesTax: true })), { interstate: false, roundOff: false });
+    for (const r of [0, 1]) { const ls = mixed.lines.filter((_, i) => i % 2 === r); expect(Math.abs(ls.reduce((a, l) => a + l.cgst - l.sgst, 0))).toBeLessThanOrEqual(1); }
+  });
   it("parts always add up: taxable + cgst + sgst + igst + roundOff = grand", () => {
     const t = computeSale(lines, { interstate: false, roundOff: true });
     expect(t.taxable + t.cgst + t.sgst + t.igst + t.roundOff).toBe(t.grand);

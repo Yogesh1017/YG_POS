@@ -32,7 +32,7 @@ export interface Supplier {
 }
 export interface SaleItem {
   id: number; line_no: number; product_id: number; unit_id: number; name: string; unit_name: string; factor_m: number; hsn_code: string | null;
-  qty_m: number; base_qty_m: number; unit_price: number; list_price: number; price_source: string; price_includes_tax: number;
+  qty_m: number; base_qty_m: number; unit_price: number; list_price: number; /** MRP of one of this unit when it was sold */ mrp: number | null; price_source: string; price_includes_tax: number;
   gross: number; discount: number; tax_rate_bp: number; taxable: number; cgst: number; sgst: number; igst: number; line_total: number; cost_total: number; returned_base_m: number;
 }
 export interface Payment { id: number; kind: string; method: Method; amount: number; reference: string | null; paid_on: string; note: string | null }

@@ -4,7 +4,7 @@ import { AppError, divRound, zDate, zId, zOptText } from "./util";
 
 export interface ProductRow {
   id: number; name: string; base_unit: string; qty_decimals: number; track_expiry: number;
-  cost4: number; shortfall_m: number; is_active: number; tax_rate_bp: number; gst_pending: number; price_includes_tax: number; hsn_code: string | null;
+  cost4: number; shortfall_m: number; is_active: number; tax_rate_bp: number; gst_pending: number; mrp: number | null; price_includes_tax: number; hsn_code: string | null;
 }
 export interface Allocation { batch_id: number | null; qty_m: number; cost4: number }
 type Reason = "opening" | "purchase" | "purchase_cancel" | "sale" | "sale_cancel" | "sale_return" | "adjustment" | "damaged" | "melted" | "expired";

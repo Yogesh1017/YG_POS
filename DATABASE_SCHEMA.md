@@ -21,7 +21,7 @@ are enforced. See [ARCHITECTURE.md](ARCHITECTURE.md#numbers) for how money and q
 | `purchases`, `purchase_items` | Supplier bills and lines (unit snapshot, quantity, rate, discount, GST, batch created) |
 | `stock_batches` | Every lot of stock: product, batch no, manufacture and expiry dates, quantity received, **quantity remaining**, cost per base unit, source |
 | `stock_movements` | Append-only stock ledger: product, batch, signed quantity, reason, reference, cost, note, who, when |
-| `sales`, `sale_items` | Invoices and lines (customer snapshot; unit snapshot; quantity in the unit sold and in base units; rate, list rate and price source; discount; GST split; cost) |
+| `sales`, `sale_items` | Invoices and lines (customer snapshot; unit snapshot; quantity in the unit sold and in base units; rate, list rate and price source; discount; GST split; cost; MRP of the unit sold) |
 | `sale_item_batches` | Which batches each invoice line took, how much, at what cost, and how much has come back |
 | `sale_returns`, `sale_return_items` | Credit notes: quantity returned per line, its condition (restock / damaged / melted / expired), value, how it was settled |
 | `previous_bills` | Bills owed from before the app: customer, old bill number (unique per customer), date, amount, `due` still unpaid. No stock or GST effect |

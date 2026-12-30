@@ -123,7 +123,7 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
   // ---- write
   const fy = fyOf(soldOn);
   const seq = nextDocNo(ctx, "invoice", fy);
-  const invoiceNo = `${settings.invoice_prefix}/${fy}/${seq}`;
+  const invoiceNo = [settings.invoice_prefix, fy, seq].filter(Boolean).join("/");
   const saleId = ctx.db.run(`insert into sales (client_ref, invoice_no, fy, seq, customer_id, customer_name, customer_phone, customer_gstin, customer_address,
       place_of_supply, is_interstate, gross_total, discount_total, taxable_total, cgst_total, sgst_total, igst_total, tax_total, round_off, grand_total,
       paid_total, due_amount, note, sold_on, sold_at, created_by)
@@ -137,10 +137,11 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
   lines.forEach((l, i) => {
     const t = totals.lines[i];
     const itemId = ctx.db.run(`insert into sale_items (sale_id, line_no, product_id, unit_id, name, unit_name, factor_m, hsn_code, qty_m, base_qty_m, unit_price, list_price,
-        price_source, price_includes_tax, gross, discount, tax_rate_bp, taxable, cgst, sgst, igst, line_total)
-      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        price_source, price_includes_tax, gross, discount, tax_rate_bp, taxable, cgst, sgst, igst, line_total, mrp)
+      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       saleId, i + 1, l.product.id, l.unit.id, printName(ctx, l.product.id), l.unit.name, l.unit.factor_m, l.product.hsn_code, l.it.qty_m, l.baseQtyM, l.it.unit_price, l.listPrice,
-      l.source, l.product.price_includes_tax, t.gross, t.discount, inputs[i].taxRateBp, t.taxable, t.cgst, t.sgst, t.igst, t.total).id;
+      l.source, l.product.price_includes_tax, t.gross, t.discount, inputs[i].taxRateBp, t.taxable, t.cgst, t.sgst, t.igst, t.total,
+      l.product.mrp ? Math.round((l.product.mrp * l.unit.factor_m) / 1000) || null : null).id;
     const allocations = stockOut(dctx, { product: l.product, qty_m: l.baseQtyM, reason: "sale", ref: { type: "sale", id: saleId }, mode: "sale", allow_shortfall: true });
     let lineCost = 0;
     for (const al of allocations) {

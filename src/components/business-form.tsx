@@ -60,7 +60,7 @@ export function BusinessFields({ v, set, full }: { v: BusinessValues; set: <K ex
       {full && (
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-3 text-sm font-semibold">Invoices</legend>
-          <Field label="Invoice number prefix" hint={`Numbered like ${v.invoice_prefix || "INV"}/26-27/1, restarting each April.`}>{(p) => <Input {...p} className="num uppercase" maxLength={6} value={v.invoice_prefix} onChange={(e) => set("invoice_prefix", e.target.value.toUpperCase())} />}</Field>
+          <Field label="Invoice number prefix" hint={`Numbered like ${v.invoice_prefix ? `${v.invoice_prefix}/` : ""}26-27/1, restarting each April. Can be left empty.`}>{(p) => <Input {...p} className="num uppercase" maxLength={6} value={v.invoice_prefix} onChange={(e) => set("invoice_prefix", e.target.value.toUpperCase())} />}</Field>
           <div className="flex items-center"><Checkbox label="Round the invoice total to the nearest rupee" checked={v.round_off_total} onChange={(e) => set("round_off_total", e.target.checked)} /></div>
           <Field label="Bank details (printed on A4 invoices)">{(p) => <Textarea {...p} rows={3} value={v.bank_details} onChange={(e) => set("bank_details", e.target.value)} />}</Field>
           <Field label="Terms and conditions (printed on A4 invoices)">{(p) => <Textarea {...p} rows={3} value={v.invoice_terms} onChange={(e) => set("invoice_terms", e.target.value)} />}</Field>

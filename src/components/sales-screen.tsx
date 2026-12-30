@@ -111,7 +111,7 @@ export function SaleDetail({ id, onClose, onChanged }: { id: number; onClose: ()
             </p>
           ))}
           {refunds.length > 0 && sale.status === "cancelled" && <p className="text-sm text-muted">Refund recorded: {refunds.map((p) => `${METHOD_LABELS[p.method]} ${formatINR(p.amount)}`).join(", ")}</p>}
-          <div className="overflow-x-auto rounded-lg bg-white p-4 text-black"><InvoiceA4 sale={sale} settings={settings} /></div>
+          <div className="overflow-x-auto rounded-lg bg-white p-4 text-black"><div className="min-w-[180mm]"><InvoiceA4 sale={sale} settings={settings} wording={printer.config} copy="Duplicate" /></div></div>
           <p className="text-xs text-muted">Billed by {sale.cashier ?? "—"} at {formatDateTime(sale.sold_at)}</p>
         </div>
       )}

@@ -108,7 +108,9 @@ describe("upgrading an existing 1.1.0 database", () => {
       const carton = db.run("insert into product_units (product_id, name, factor_m, sale_price) values (?, 'Carton', 120000, 108000)", id).id;
       addStock(shop, id, 600);
       const c = customer(shop);
+      db.exec("alter table sale_items add column mrp integer");       // only so today's code can write the bill…
       shop.ok(shop.cashier, "sales.create", { client_ref: ref(), customer_id: c.id, items: [line({ id }, carton, 1, 1080)], payments: [] });
+      db.exec("alter table sale_items drop column mrp");              // …the 1.1.0 file did not have it
       expect(shop.core.db.version).toBe(1);
       shop.core.close();
     } finally {

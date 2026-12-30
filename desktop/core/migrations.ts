@@ -359,4 +359,7 @@ alter table payments add column previous_bill_id integer references previous_bil
 alter table products add column mrp integer check (mrp is null or mrp > 0);   -- printed price of ONE base unit, GST included, in paise
 alter table products add column gst_pending integer not null default 0 check (gst_pending in (0, 1));
 `,
+  /* 4 — the MRP printed on a bill is kept with it, like the rate */ `
+alter table sale_items add column mrp integer check (mrp is null or mrp > 0);
+`,
 ];

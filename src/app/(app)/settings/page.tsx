@@ -126,6 +126,11 @@ function PrintingTab() {
         <Field label="Thermal paper width">{(p) => <Select {...p} value={cfg.data!.thermal_width ?? "80mm"} onChange={(e) => void save("thermal_width", e.target.value)}><option value="80mm">80 mm</option><option value="58mm">58 mm</option></Select>}</Field>
         <div className="flex items-end pb-2"><Checkbox label="Print straight away, without the print dialog" hint="Only for a printer chosen above." disabled={!inApp} checked={cfg.data.silent_print === "1"} onChange={(e) => void save("silent_print", e.target.checked ? "1" : "0")} /></div>
       </div>
+      <div className="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+        {([["bill_title", "Title of the bill", "CASH BILL"], ["bill_tagline", "Line under the shop name", "Such as the brands you sell"], ["bill_address", "Address line on the bill", "Empty: the business address"]] as const).map(([key, label, placeholder]) => (
+          <Field key={key} label={label}>{(p) => <Input {...p} maxLength={120} placeholder={placeholder} defaultValue={cfg.data![key] ?? ""} onBlur={(e) => { if (e.target.value.trim() !== (cfg.data![key] ?? "")) void save(key, e.target.value.trim()); }} />}</Field>
+        ))}
+      </div>
       <div className="space-y-1.5 text-sm text-muted">
         <p className="font-medium text-text">Hardware notes</p>
         <ul className="list-disc space-y-1.5 pl-5">
