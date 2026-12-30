@@ -45,11 +45,9 @@ describe("line tax", () => {
     const l = computeLine({ qtyMilli: 2000, unitPricePaise: 5000, discountPaise: 0, taxRateBp: 1200, priceIncludesTax: false }, true);
     expect(l).toMatchObject({ cgst: 0, sgst: 0, igst: 1200, total: 11200 });
   });
-  it("an odd paisa of tax goes to CGST so CGST + SGST always equals the tax", () => {
+  it("CGST and SGST are equal even when the tax has an odd paisa", () => {
     const l = computeLine({ qtyMilli: 1000, unitPricePaise: 1010, discountPaise: 0, taxRateBp: 500, priceIncludesTax: false }, false);
-    expect(l.tax).toBe(51); // 50.5 rounds half up
-    expect(l.cgst + l.sgst).toBe(l.tax);
-    expect(l.cgst).toBe(26);
+    expect(l).toMatchObject({ taxable: 1010, cgst: 25, sgst: 25, total: 1060 }); // half of 5% of 10.10 = 25.25 paise
   });
   it("discount reduces the taxable value", () => {
     const l = computeLine({ qtyMilli: 1000, unitPricePaise: 10000, discountPaise: 1000, taxRateBp: 1800, priceIncludesTax: false }, false);
@@ -80,15 +78,43 @@ describe("bill totals", () => {
     expect(t.grand).toBe(29099);
     expect(t.roundOff).toBe(0);
   });
-  it("CGST and SGST stay equal over a whole bill, to the paisa, however many lines have an odd paisa of tax", () => {
-    // 24 lines of a real-looking bill, rates including 5% GST
+  const inclusive = (rows: number[][], taxRateBp = 500) => rows.map(([q, r]) => ({ qtyMilli: q * 1000, unitPricePaise: Math.round(r * 100), discountPaise: 0, taxRateBp, priceIncludesTax: true }));
+  it("real-looking bills: GST is worked out on the value of the bill, and both halves are the same", () => {
     const rows = [[4, 192], [2, 160], [2, 416], [4, 384], [1, 192], [1, 192], [1, 192], [2, 288], [2, 160], [1, 384], [1, 300], [1, 256], [1, 256], [3, 393.6], [3, 192], [2, 400], [2, 105], [4, 144], [2, 128], [1, 224], [1, 240], [1, 192], [1, 176], [3, 280]];
-    const t = computeSale(rows.map(([q, r]) => ({ qtyMilli: q * 1000, unitPricePaise: Math.round(r * 100), discountPaise: 0, taxRateBp: 500, priceIncludesTax: true })), { interstate: false, roundOff: true });
-    expect(t).toMatchObject({ taxable: 1085218, cgst: 27131, sgst: 27131, roundOff: 20, grand: 1139500 });
-    for (const l of t.lines) expect(l.taxable + l.cgst + l.sgst).toBe(l.total);
-    // each rate on its own, too
-    const mixed = computeSale([500, 1800, 500, 1800, 500, 1800].map((taxRateBp) => ({ qtyMilli: 1000, unitPricePaise: 1010, discountPaise: 0, taxRateBp, priceIncludesTax: true })), { interstate: false, roundOff: false });
-    for (const r of [0, 1]) { const ls = mixed.lines.filter((_, i) => i % 2 === r); expect(Math.abs(ls.reduce((a, l) => a + l.cgst - l.sgst, 0))).toBeLessThanOrEqual(1); }
+    expect(computeSale(inclusive(rows), { interstate: false, roundOff: true })).toMatchObject({ taxable: 1085220, cgst: 27130, sgst: 27130, roundOff: 20, grand: 1139500 });
+    // 4,672.00 with 5% inside: 4,449.52 + 111.24 + 111.24
+    expect(computeSale(inclusive([[4, 192], [2, 160], [2, 416], [4, 384], [1, 192], [1, 192], [2, 288], [1, 256]]), { interstate: false, roundOff: true })).toMatchObject({ taxable: 444952, cgst: 11124, sgst: 11124, roundOff: 0, grand: 467200 });
+  });
+  it("one line of every value up to ₹1,200, at every GST rate: equal halves, and the parts add up to the bill", () => {
+    let wrong = 0;
+    for (const taxRateBp of [0, 25, 300, 500, 1200, 1800, 2800, 4000]) for (const priceIncludesTax of [true, false]) for (let paise = 0; paise <= 120000; paise += paise < 3000 ? 1 : 7) {
+      const line = { qtyMilli: 1000, unitPricePaise: paise, discountPaise: 0, taxRateBp, priceIncludesTax };
+      const t = computeSale([line], { interstate: false, roundOff: true }), i = computeSale([line], { interstate: true, roundOff: true });
+      if (t.cgst !== t.sgst || t.taxable < 0 || t.taxable + t.cgst + t.sgst + t.roundOff !== t.grand || t.grand !== i.grand) wrong++;
+    }
+    expect(wrong).toBe(0);
+  });
+  it("20,000 random bills: equal on every line, rate and bill; the total is what it was before the split", () => {
+    let seed = 7;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const problems: string[] = [];
+    for (let n = 0; n < 20000; n++) {
+      const same = rnd(3) > 0, inc = rnd(2) === 1;
+      const bill = Array.from({ length: 1 + rnd(30) }, () => {
+        const l = { qtyMilli: rnd(4) ? (1 + rnd(48)) * 1000 : 1 + rnd(5000), unitPricePaise: rnd(20) ? rnd(200000) : rnd(4), discountPaise: rnd(4) ? 0 : rnd(3000), taxRateBp: same ? 500 : [0, 500, 1200, 1800, 2800][rnd(5)], priceIncludesTax: same ? inc : rnd(2) === 1 };
+        return l;
+      });
+      const roundOff = rnd(4) > 0, t = computeSale(bill, { interstate: false, roundOff });
+      const before = bill.reduce((a, l) => a + computeLine(l, true).total, 0), grand = roundOff ? Math.floor((before + 50) / 100) * 100 : before;
+      const bad = (what: string) => problems.push(`${what}: ${JSON.stringify(bill)}`);
+      if (t.lines.some((l) => l.cgst !== l.sgst || l.taxable < 0 || l.taxable + l.cgst + l.sgst !== l.total)) bad("line");
+      if (t.cgst !== t.sgst || t.igst !== 0) bad("halves");
+      if (t.taxable + t.cgst + t.sgst + t.roundOff !== t.grand) bad("sum");
+      if (t.grand !== grand) bad("total changed");
+      if (bill.every((l) => l.priceIncludesTax) && t.roundOff !== grand - before) bad("round-off changed though prices include GST");
+      if (Math.abs(t.roundOff) > (roundOff ? 50 : 0) + bill.length) bad("round-off too large");
+    }
+    expect(problems.slice(0, 3)).toEqual([]);
   });
   it("parts always add up: taxable + cgst + sgst + igst + roundOff = grand", () => {
     const t = computeSale(lines, { interstate: false, roundOff: true });

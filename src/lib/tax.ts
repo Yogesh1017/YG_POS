@@ -1,12 +1,16 @@
-// Bill arithmetic. This file and the create_sale() SQL function implement the
-// same rules and are checked against each other in tests/db.test.ts:
+// Bill arithmetic, used by the billing screen and by the core that saves the bill.
 //
 //   gross    = round(qty * unit_price)                      (paise, half up)
 //   net      = gross - discount
-//   inclusive price:  taxable = round(net * 100 / (100 + rate)),  tax = net - taxable
-//   exclusive price:  taxable = net,                             tax = round(net * rate / 100)
-//   same state:  cgst + sgst = tax, halved                       other state: igst = tax
-//   bill total = sum(taxable + tax), optionally rounded to the nearest rupee
+//   same state:  CGST and SGST are the same amount, always. For each GST rate on the bill, each is
+//                round(half the rate on the value of all its lines), shared out over those lines.
+//       inclusive price:  taxable = net - cgst - sgst        exclusive price:  taxable = net
+//   other state: IGST per line
+//       inclusive price:  taxable = round(net * 100 / (100 + rate)),  igst = net - taxable
+//       exclusive price:  taxable = net,                             igst = round(net * rate / 100)
+//   bill total = sum(net + GST of the line), optionally rounded to the nearest rupee.
+//   A paisa left over from making the halves equal goes into the taxable amount when prices include
+//   GST, and into the round-off when they do not, so the bill total never depends on the split.
 import { divRound } from "./money";
 
 export interface LineInput {
@@ -46,7 +50,9 @@ export function lineGross(qtyMilli: number, unitPricePaise: number): number {
   return divRound(BigInt(qtyMilli) * BigInt(unitPricePaise), 1000n);
 }
 
+/** The line on its own, with its GST in one amount. */
 export function computeLine(line: LineInput, interstate: boolean): LineAmounts {
+  if (!interstate) return computeSale([line], { interstate, roundOff: false }).lines[0];
   const gross = lineGross(line.qtyMilli, line.unitPricePaise);
   const discount = Math.min(Math.max(line.discountPaise, 0), gross);
   const net = gross - discount;
@@ -59,27 +65,49 @@ export function computeLine(line: LineInput, interstate: boolean): LineAmounts {
     taxable = net;
     tax = divRound(BigInt(net) * BigInt(line.taxRateBp), 10000n);
   }
-  const cgst = interstate ? 0 : Math.floor((tax + 1) / 2);
-  const sgst = interstate ? 0 : tax - cgst;
-  const igst = interstate ? tax : 0;
-  return { gross, discount, taxable, cgst, sgst, igst, tax, total: taxable + tax };
+  return { gross, discount, taxable, cgst: 0, sgst: 0, igst: tax, tax, total: taxable + tax };
+}
+
+/** Turns the GST of each line into equal CGST and SGST. Lines with the same rate and kind of price are worked out together. */
+function splitInHalves(lines: LineInput[], computed: LineAmounts[]): void {
+  const groups = new Map<string, number[]>();
+  lines.forEach((l, i) => {
+    const key = `${l.taxRateBp}/${l.priceIncludesTax}`;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  for (const group of groups.values()) {
+    const { taxRateBp, priceIncludesTax } = lines[group[0]];
+    // half the GST of a net amount = net * rate / per
+    const rate = BigInt(taxRateBp), per = 2n * BigInt(priceIncludesTax ? 10000 + taxRateBp : 10000);
+    const nets = group.map((i) => BigInt(computed[i].gross - computed[i].discount));
+    const halves = nets.map((net) => Number((net * rate) / per));
+    let left = divRound(nets.reduce((a, net) => a + net, 0n) * rate, per) - halves.reduce((a, h) => a + h, 0);
+    const byRemainder = nets.map((net, g) => ({ g, rem: (net * rate) % per })).sort((a, b) => (a.rem === b.rem ? a.g - b.g : a.rem > b.rem ? -1 : 1));
+    for (const { g } of byRemainder) {
+      if (left <= 0) break;
+      if (priceIncludesTax && nets[g] < BigInt(2 * (halves[g] + 1))) continue;   // a line of a paisa or two cannot hold it
+      halves[g] += 1;
+      left -= 1;
+    }
+    group.forEach((i, g) => {
+      const l = computed[i], net = Number(nets[g]), tax = 2 * halves[g];
+      l.taxable = priceIncludesTax ? net - tax : net;
+      l.cgst = l.sgst = halves[g];
+      l.igst = 0;
+      l.tax = tax;
+      l.total = l.taxable + tax;
+    });
+  }
 }
 
 export function computeSale(lines: LineInput[], opts: { interstate: boolean; roundOff: boolean }): SaleTotals {
-  const computed = lines.map((l) => computeLine(l, opts.interstate));
-  // An odd paisa of tax cannot be halved. Lines of the same rate take turns in giving it to CGST
-  // and SGST, so that for each rate on the bill the two never differ by more than one paisa.
-  const ahead = new Set<number>();
-  computed.forEach((l, i) => {
-    const rate = lines[i].taxRateBp;
-    if (l.cgst === l.sgst || opts.interstate) return;
-    if (!ahead.delete(rate)) return void ahead.add(rate);
-    [l.cgst, l.sgst] = [l.sgst, l.cgst];
-  });
+  const computed = lines.map((l) => computeLine(l, true));
   const sum = (k: keyof LineAmounts) => computed.reduce((a, l) => a + l[k], 0);
-  const total = sum("total");
+  // The bill total comes from each line with its GST in one amount, before that is split in two.
+  const billed = sum("total");
+  if (!opts.interstate) splitInHalves(lines, computed);
   // nearest rupee, half up (totals are never negative)
-  const grand = opts.roundOff ? Math.floor((total + 50) / 100) * 100 : total;
+  const grand = opts.roundOff ? Math.floor((billed + 50) / 100) * 100 : billed;
   return {
     lines: computed,
     gross: sum("gross"),
@@ -89,7 +117,7 @@ export function computeSale(lines: LineInput[], opts: { interstate: boolean; rou
     sgst: sum("sgst"),
     igst: sum("igst"),
     tax: sum("tax"),
-    roundOff: grand - total,
+    roundOff: grand - sum("total"),
     grand,
   };
 }

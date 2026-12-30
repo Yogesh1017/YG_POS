@@ -64,8 +64,10 @@ gross   = round(quantity × rate)
 net     = gross − discount            (line discount + this line's share of the bill discount)
 rate excludes GST:  taxable = net,                              tax = round(net × rate%)
 rate includes GST:  taxable = round(net × 100 / (100 + rate)),  tax = net − taxable
-same state:  CGST = round(tax / 2), SGST = tax − CGST      other state: IGST = tax
-total       = Σ(taxable + tax), optionally rounded to the nearest rupee
+other state: IGST = tax
+same state:  CGST = SGST = round(half the rate on the value of all lines with that rate), shared out over the lines;
+             where rates include GST, taxable = net − CGST − SGST
+total       = Σ(taxable + tax) before the halving, optionally rounded to the nearest rupee; round-off takes any difference
 ```
 
 ## Units

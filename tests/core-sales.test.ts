@@ -255,6 +255,23 @@ describe("what a bill keeps for printing", () => {
     shop.ok(shop.owner, "products.save", { ...rest, mrp: R(15), base_price: R(10), units: units.filter((u: any) => !u.is_base) });
     expect(shop.ok<any>(shop.owner, "sales.get", { id: s.id }).items.map((i: any) => i.mrp)).toEqual([R(120), R(12)]);
   });
+  it("CGST equals SGST on every saved line and bill, and in the GST report", () => {
+    const shop = newShop({ ...BUSINESS, prices_include_tax: true });
+    const p = cup(shop, { tax_rate_bp: 500, price_includes_tax: true });
+    for (let n = 1; n <= 12; n++) {
+      const items = Array.from({ length: n }, (_, i) => line(p, p.pcs, 1 + (i % 3), 11.37 + i * 1.13 + n));
+      const s = shop.ok<any>(shop.owner, "sales.create", { client_ref: ref(), items, approved: ["price"], payments: [{ method: "cash", amount: R(Math.floor(items.reduce((a: number, l: any) => a + Math.round((l.qty_m * l.unit_price) / 1000), 0) / 100 + 0.5)) }] });
+      expect(s.cgst_total).toBe(s.sgst_total);
+      expect(s.taxable_total + s.cgst_total + s.sgst_total + s.round_off).toBe(s.grand_total);
+      for (const i of s.items) expect(i.cgst).toBe(i.sgst);
+    }
+    const [sums] = shop.sql("select sum(cgst) as c, sum(sgst) as s, min(sale_date.d) as d from sale_items, (select min(sold_on) as d from sales) as sale_date");
+    expect(sums.c).toBe(sums.s);
+    const report = shop.ok<any>(shop.owner, "reports.gst", { from: sums.d, to: sums.d });
+    expect(report.by_rate).toHaveLength(1);
+    expect(report.by_rate[0]).toMatchObject({ cgst: sums.c, sgst: sums.c });
+    checkBooks(shop);
+  });
   it("only an owner or manager can change the wording of the bill", () => {
     const shop = newShop();
     expect(shop.fail(shop.cashier, "config.set", { key: "bill_title", value: "X" }).code).toBe("forbidden");
