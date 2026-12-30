@@ -266,8 +266,11 @@ await step("invoice printing: A4 tax invoice and thermal receipt carry the right
   for (const t of ["CASH BILL", "Original", "STATE: Maharashtra, CODE: 27", "Gupta Ice Cream Agency", "27AAPFU0939F1ZV", firstInvoice, "Sharma Kirana", "Frosty Vanilla Cup 100 ml", "2 Carton", "2105", "GST: 388.80", "CGST Tax @ 9%: 194.40", "SGST Tax @ 9%: 194.40", "RoundOff: 0.20", "2,549.00", "Rupees Two Thousand Five Hundred and Forty Nine Only", "Authorised Signatory"]) expect(a4.includes(t), `A4 invoice should contain "${t}"`);
   // the ruled columns run down to the totals, and a short bill stays on one page
   const ruled = await page.evaluate(() => { const doc = document.querySelector("#print-root [data-doc]"), box = [...doc.querySelectorAll("div")].find((d) => d.style.position === "relative"); return { box: box.getBoundingClientRect().height, rule: box.firstElementChild.getBoundingClientRect().height, page: doc.getBoundingClientRect().height }; });
-  expect(ruled.rule > 600 && Math.abs(ruled.box - ruled.rule) < 4, `columns ruled to the bottom (${JSON.stringify(ruled)})`);
-  expect(ruled.page < 283 * 96 / 25.4, `one page (${ruled.page}px)`);
+  expect(ruled.rule > 150 && Math.abs(ruled.box - ruled.rule) < 4, `columns ruled to the bottom (${JSON.stringify(ruled)})`);
+  const copies = await page.locator("#print-root [data-doc]").allInnerTexts();
+  eq(copies.length, 2, "a short bill prints twice on the page");
+  expect(copies[0].includes("Original") && copies[1].includes("Duplicate"), "the upper is the original, the lower the duplicate");
+  eq(copies[1].replace("Duplicate", ""), copies[0].replace("Original", ""), "both copies say the same");
   await shot("invoice-a4-print");
   await page.emulateMedia({ media: null });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
@@ -583,6 +586,70 @@ await step("old bills: a previous pending bill goes on the customer's balance; a
   await newInvoice();
   eq(one("select sold_on from sales order by id desc limit 1"), earlier, "invoice carries the earlier date");
   eq(one("select paid_on from payments order by id desc limit 1"), earlier, "its payment is on that date too");
+});
+
+await step("half a page: a bill prints twice on one sheet up to the last product that fits, long names counted; a longer one takes the full page", async () => {
+  const rpc = (method, args) => page.evaluate(async ([method, args]) => {
+    const r = await (await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json", "x-session": sessionStorage.getItem("ygpos-session") }, body: JSON.stringify({ method, args }) })).json();
+    if (!r.ok) throw new Error(`${method}: ${r.error.message}`);
+    return r.data;
+  }, [method, args]);
+  const make = async (name) => { const p = await rpc("products.save", { name, hsn_code: "21050000", tax_rate_bp: 500, mrp: 24000, base_price: 19200, price_includes_tax: true, base_unit: "pcs", qty_decimals: 0, track_expiry: false, low_stock_m: 0, cost4: 0, is_active: true, units: [] }); return { product_id: p.id, unit_id: p.units[0].id, qty_m: 1000, unit_price: 19200 }; };
+  const short = [], long = [];
+  for (let i = 1; i <= 40; i++) short.push(await make(`Cone ${i} (24 Pcs)`));
+  for (let i = 1; i <= 16; i++) long.push(await make(`Butterscotch Family Pack Number ${i} with Roasted Almonds (12 Pcs)`));
+  let prints = await page.evaluate(() => window.__prints);
+  const salesBefore = one("select count(*) from sales");
+  let made = 0;
+  const print = async (items, name) => {
+    const sale = await rpc("sales.create", { client_ref: crypto.randomUUID(), items, payments: [{ method: "cash", amount: items.length * 19200 }] });
+    made += 1;
+    await nav("Invoices");
+    await L("Search").fill(sale.invoice_no);
+    await page.getByRole("button", { name: "Show" }).click();
+    await page.getByRole("cell", { name: sale.invoice_no, exact: true }).click();
+    await page.evaluate(() => { window.__holdPrint = true; });
+    await dialog().getByRole("button", { name: "Print A4" }).click();
+    prints += 1;
+    await page.waitForFunction((n) => window.__prints === n, prints);
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true, ...(shots && name ? { path: path.join(shots, `${name}.pdf`) } : {}) })).toString("latin1");
+    await page.setViewportSize({ width: 741, height: 1000 });          // 196 mm: the printable width of the page
+    await page.emulateMedia({ media: "print" });
+    const r = await page.evaluate(() => {
+      const docs = [...document.querySelectorAll("#print-root [data-doc]")], root = document.getElementById("print-root").getBoundingClientRect();
+      const cut = document.querySelector("#print-root [data-cut]")?.getBoundingClientRect();
+      const mm = (px) => px / (96 / 25.4);
+      return { copies: docs.length, heights: docs.map((d) => mm(d.getBoundingClientRect().height)), total: mm(root.height), cut: cut && mm(cut.top - root.top + cut.height / 2), wide: docs.some((d) => d.scrollWidth > d.clientWidth + 1), texts: docs.map((d) => d.innerText) };
+    });
+    await page.emulateMedia({ media: null });
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await page.evaluate(() => { window.__holdPrint = false; window.dispatchEvent(new Event("afterprint")); });
+    await dialog().getByLabel("Close").click();
+    r.pages = (pdf.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+    for (const t of r.texts) expect(t.includes(`${items.length}.`) && t.includes("Authorised Signatory") && t.includes(sale.invoice_no), "every copy is whole, from the bill number to the signatures");
+    expect(!r.wide, "nothing sticks out of the page");
+    if (r.copies === 2) {
+      expect(r.heights.every((h) => Math.abs(h - 137.5) < 0.5), `each copy takes half the page (${r.heights})`);
+      expect(Math.abs(r.cut - 141) < 0.5, `the cut line is in the middle (${r.cut})`);        // 141 + the 7 mm margin = 148 of 297
+      expect(!r.texts.some((t) => t.includes("Original")), "a reprint is a duplicate");
+      eq(r.pages, 1, "two copies on one sheet");
+    }
+    return r;
+  };
+  const limit = async (list) => {                                        // the longest bill that still fits
+    let fits = 1, not = list.length;
+    eq((await print(list.slice(0, not))).copies, 1, `${not} products need the full page`);
+    while (not - fits > 1) { const n = (fits + not) >> 1; if ((await print(list.slice(0, n))).copies === 2) fits = n; else not = n; }
+    return fits;
+  };
+  const a = await limit(short.slice(0, 24)), b = await limit(long);
+  console.log(`      half a page holds ${a} products with short names, ${b} with names on two lines`);
+  expect(a >= 11 && a <= 17 && b >= 5 && b < a, `sensible limits (${a}, ${b})`);
+  eq((await print(short.slice(0, a), "bill-longest-half")).pages, 1, "the longest that fits stays on one sheet");
+  const next = await print(short.slice(0, a + 1), "bill-full-page");
+  eq(`${next.copies}, ${next.pages}`, "1, 1", "one product more: once, on a full page");
+  expect((await print(short)).copies === 1, "a very long bill prints once");
+  eq(Number(one("select count(*) from sales")) - Number(salesBefore), made, "two copies are still one sale");
 });
 
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {

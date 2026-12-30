@@ -9,6 +9,7 @@
 
 ### Changed
 - **The A4 bill** has a new layout with MRP, Free, Rate, Scheme and Tax% columns ruled down the page, the totals in a box, and tax by rate below. Its title, the line under the shop name and the address line are set in Settings → Printing. The first print of a new bill says Original, later ones Duplicate.
+- **Two copies on one sheet:** a bill short enough for half an A4 page prints twice on it, Original above and Duplicate below, with a line to cut along. A longer bill takes the full page as before. A saved PDF holds the bill once.
 - The invoice number prefix can be left empty, for numbers like 26-27/1.
 - CGST and SGST on a bill no longer drift apart by a paisa for every line with an odd paisa of tax.
 - **New invoice no longer shows stock**, and never stops or asks for approval because of it. Stock is still kept: whatever is sold beyond the stock on record shows as minus on the stock screens. Rate and credit-limit approvals are unchanged.

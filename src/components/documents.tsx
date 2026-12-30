@@ -1,6 +1,6 @@
 "use client";
 // Printable documents: the shop's bill (A4), thermal receipt, credit note, account statement.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { formatDate, formatDateTime } from "@/lib/api";
@@ -62,7 +62,7 @@ const sheet = { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: "9.5pt", co
 export interface BillWording { bill_title?: string; bill_tagline?: string; bill_address?: string }
 
 // The shop's paper bill: small plain type, a ruled table that runs down the page, totals in a box under it.
-const bill = { fontFamily: "Arial, 'Liberation Sans', Helvetica, sans-serif", fontSize: "9pt", color: "#000", lineHeight: 1.15 } as const;
+const bill = { fontFamily: "Arial, 'Liberation Sans', Helvetica, sans-serif", fontSize: "9pt", color: "#000", lineHeight: 1.15, textRendering: "geometricPrecision" } as const;   // same line breaks on paper as measured on screen
 const line = "0.6pt solid #000";
 const bold = { fontWeight: 700 } as const;
 const BILL_COLUMNS = [["Sno", 4.1], ["Product Details", 29.4], ["HSN Code", 9.1], ["MRP", 8.1], ["Qty", 7.2], ["Free", 6.2], ["Rate", 8.4], ["Scheme", 8.7], ["Tax%", 5.2], ["Amount (Rs.)", 13.6]] as const;
@@ -70,7 +70,16 @@ const rules = BILL_COLUMNS.slice(0, -1).map((_, i) => BILL_COLUMNS.slice(0, i + 
 const dmy = (ymd: string): string => ymd.slice(0, 10).split("-").reverse().join("/");
 const money = (paise: number): string => (paise < 0 ? "-" : "") + formatPaise(Math.abs(paise));
 
-export function InvoiceA4({ sale, settings: s, wording = {}, copy }: { sale: Sale; settings: Settings; wording?: BillWording; /** "Original", "Duplicate": printed at the right */ copy?: string }) {
+// An A4 sheet less its 7 mm margins is 283 mm: two halves with a strip between them for cutting, 1 mm to spare.
+const HALF_MM = 137.5, CUT_MM = 7;
+/** Kept free when deciding whether a bill fits: about one line of the table. */
+const SPARE_MM = 4;
+const PAGE_WIDTH_MM = 196;
+
+interface BillProps { sale: Sale; settings: Settings; wording?: BillWording }
+
+/** One bill. Normally as tall as a page; `half`: at least half a page, taller if its products need it. */
+export function InvoiceA4({ sale, settings: s, wording = {}, copy, half }: BillProps & { /** "Original", "Duplicate": printed at the right */ copy?: string; half?: boolean }) {
   const gst = !!s.gst_registered;
   const placeOfSupply = sale.place_of_supply ? stateName(sale.place_of_supply) : "";
   const address = wording.bill_address?.trim() || [s.address, [s.city, s.pincode].filter(Boolean).join("-")].filter(Boolean).join(", ").toUpperCase();
@@ -84,7 +93,7 @@ export function InvoiceA4({ sale, settings: s, wording = {}, copy }: { sale: Sal
   const table = { width: "100%", borderCollapse: "collapse" } as const;
   const third = { padding: 0, verticalAlign: "top" } as const;
   return (
-    <div style={bill} data-doc="invoice-a4">
+    <div style={half ? { ...bill, display: "flex", flexDirection: "column", minHeight: `${HALF_MM}mm`, breakInside: "avoid" } : bill} data-doc="invoice-a4">
       <table style={{ ...table, ...bold, fontSize: "9.3pt" }}><tbody><tr>
         <td style={{ ...third, width: "32%" }}>{gst && s.gstin ? `GSTIN: ${s.gstin}` : ""}</td>
         <td style={{ ...third, textAlign: "center", paddingTop: "1.6mm" }}>{s.state_code ? `STATE: ${stateName(s.state_code)}, CODE: ${s.state_code}` : ""}</td>
@@ -113,7 +122,7 @@ export function InvoiceA4({ sale, settings: s, wording = {}, copy }: { sale: Sal
       </tr></tbody></table>
 
       {/* The columns are ruled down to the totals however few products there are. */}
-      <div style={{ position: "relative", minHeight: "172mm", border: line }}>
+      <div style={{ position: "relative", border: line, ...(half ? { flex: "1 0 auto" } : { minHeight: "172mm" }) }}>
       {rules.map((at) => <div key={at} style={{ position: "absolute", top: 0, bottom: 0, left: `${at}%`, borderLeft: line }} />)}
       <table style={{ ...table, tableLayout: "fixed" }}>
         <colgroup>{BILL_COLUMNS.map(([name, width]) => <col key={name} style={{ width: `${width}%` }} />)}</colgroup>
@@ -160,6 +169,36 @@ export function InvoiceA4({ sale, settings: s, wording = {}, copy }: { sale: Sal
       </div>
     </div>
   );
+}
+
+/** The height a bill needs, in mm. Measured on a copy, because what is about to be printed is hidden on the screen. */
+function neededHeight(el: HTMLElement): number {
+  const host = document.createElement("div"), copy = el.cloneNode(true) as HTMLElement;
+  host.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;width:${PAGE_WIDTH_MM}mm`;
+  copy.style.minHeight = "0";
+  host.appendChild(copy);
+  document.body.appendChild(host);
+  try { return (copy.getBoundingClientRect().height * PAGE_WIDTH_MM) / host.getBoundingClientRect().width; } finally { host.remove(); }
+}
+
+/** Two half-page bills on one sheet, with a line to cut along. They may be any two bills. */
+export function TwoOnAPage({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
+  return <>{top}<div style={{ height: `${CUT_MM}mm`, display: "flex", alignItems: "center" }} data-cut><div style={{ flex: 1, borderTop: "0.6pt dashed #999" }} /></div>{bottom}</>;
+}
+
+/** The sheet that "Print A4" prints: the bill twice when it fits on half a page, otherwise once on a full page. */
+export function BillPage({ copies, ...bill }: BillProps & { /** What the two copies say. A full-page bill says the first. */ copies: readonly [string, string] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current?.firstElementChild;
+    if (fits !== null || !(el instanceof HTMLElement)) return;
+    const mm = neededHeight(el);
+    setFits(mm > 0 && mm <= HALF_MM - SPARE_MM);
+  }, [fits]);
+  if (fits === null) return <div ref={ref}><InvoiceA4 {...bill} copy={copies[0]} half /></div>;
+  if (!fits) return <InvoiceA4 {...bill} copy={copies[0]} />;
+  return <TwoOnAPage top={<InvoiceA4 {...bill} copy={copies[0]} half />} bottom={<InvoiceA4 {...bill} copy={copies[1]} half />} />;
 }
 
 export function ReceiptThermal({ sale, settings, width }: { sale: Sale; settings: Settings; width: "80mm" | "58mm" }) {

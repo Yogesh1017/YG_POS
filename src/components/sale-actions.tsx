@@ -1,7 +1,7 @@
 "use client";
 import { FileDown, Printer } from "lucide-react";
 import { useCallback, useState } from "react";
-import { InvoiceA4, PrintJob, ReceiptThermal, type PrintRequest } from "@/components/documents";
+import { BillPage, InvoiceA4, PrintJob, ReceiptThermal, type PrintRequest } from "@/components/documents";
 import { Button } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { useShop } from "@/lib/session";
@@ -21,19 +21,22 @@ export function usePrinter() {
   return { element: job ? <PrintJob job={job} onDone={done} /> : null, start, busy: !!job, config: config ?? {} };
 }
 
-/** Print A4 / thermal / save PDF for an invoice. The first copy of a bill just made is the original; any other is a duplicate. */
+/**
+ * Print A4 / thermal / save PDF for an invoice. A short bill prints twice on one A4 sheet: the original and a duplicate.
+ * Only the first print of a bill just made has an original. A PDF, made for sending, holds the bill once.
+ */
 export function SalePrintButtons({ sale, autoFocus, justMade }: { sale: Sale; autoFocus?: boolean; justMade?: boolean }) {
   const { settings } = useShop();
   const printer = usePrinter();
   const [printed, setPrinted] = useState(!justMade);
-  const a4 = <InvoiceA4 sale={sale} settings={settings} wording={printer.config} copy={printed ? "Duplicate" : "Original"} />;
+  const bill = { sale, settings, wording: printer.config }, first = printed ? "Duplicate" : "Original";
   const width = printer.config.thermal_width === "58mm" ? "58mm" : "80mm";
   const file = `${sale.invoice_no.replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`;
   return (
     <>
-      <Button variant="primary" autoFocus={autoFocus} disabled={printer.busy} onClick={() => { printer.start({ paper: "a4", mode: "print", content: a4 }); setPrinted(true); }}><Printer className="size-4" /> Print A4</Button>
+      <Button variant="primary" autoFocus={autoFocus} disabled={printer.busy} onClick={() => { printer.start({ paper: "a4", mode: "print", content: <BillPage {...bill} copies={[first, "Duplicate"]} /> }); setPrinted(true); }}><Printer className="size-4" /> Print A4</Button>
       <Button disabled={printer.busy} onClick={() => printer.start({ paper: width, mode: "print", content: <ReceiptThermal sale={sale} settings={settings} width={width} /> })}><Printer className="size-4" /> Thermal</Button>
-      <Button disabled={printer.busy} onClick={() => printer.start({ paper: "a4", mode: "pdf", filename: file, content: a4 })}><FileDown className="size-4" /> Save PDF</Button>
+      <Button disabled={printer.busy} onClick={() => printer.start({ paper: "a4", mode: "pdf", filename: file, content: <InvoiceA4 {...bill} copy={first} /> })}><FileDown className="size-4" /> Save PDF</Button>
       {printer.element}
     </>
   );
