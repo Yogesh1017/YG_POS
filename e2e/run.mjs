@@ -700,8 +700,10 @@ await step("no stock counts: nothing on any page asks for, shows or warns about 
   await quiet("the checked list", dialog());
   await dialog().getByRole("button", { name: "Add 1 product" }).click();
   await toast("1 product added");
+  await dialog().waitFor({ state: "detached" });                  // F1 does nothing while a dialog is open
 
   await page.keyboard.press("F1");
+  await page.waitForURL("**/billing/");
   await addLine("Sample Item 2", 3);
   await page.getByText("No selling price yet. Type the rate").waitFor();
   await saveInvoice();                                            // not at 0
