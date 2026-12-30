@@ -133,10 +133,11 @@ try {
 
   if (page) {
     await page.evaluate((t) => { sessionStorage.setItem("ygpos-session", t); }, token);
-    await page.goto("app://ygpos/invoices/");
-    await page.getByRole("cell", { name: sales[0].invoice_no, exact: true }).click();
+    await page.goto("app://ygpos/sales/");
+    const old = sales.at(-1);
+    await page.getByRole("cell", { name: old.invoice_no, exact: true }).click();
     const text = await page.locator("dialog[open] [data-doc=invoice-a4]").innerText();
-    expect(text.includes(sales[0].invoice_no) && text.includes("SAMPLE BRANDS") && text.includes("Sample 1"), "an old bill opens in the new layout");
+    expect(text.includes(old.invoice_no) && text.includes("SAMPLE BRANDS") && text.includes(old.items[0].name), "an old bill opens in the new layout");
     ok("an old bill opens in the new layout");
   }
   await stop();
