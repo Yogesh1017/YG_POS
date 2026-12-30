@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ANYONE, MANAGERS, audit, constraintError, define, type Ctx } from "./core";
 import { aboveMrp } from "../../src/lib/pricing";
-import { getProduct, stockIn } from "./stock";
+import { getProduct, stockIn, tracksStock } from "./stock";
 import { AppError, zBool, zBoolD, zDate, zId, zMoney, zOptText, zQtyM, zText } from "./util";
 
 // ----------------------------------------------------- brands and categories
@@ -90,7 +90,7 @@ function saveProduct(ctx: Ctx, a: z.output<typeof zProduct>): number {
     const old = getProduct(ctx, id);
     const hasStock = !!ctx.db.get("select 1 from stock_movements where product_id = ? limit 1", id);
     if (hasStock && (old.qty_decimals !== a.qty_decimals)) {
-      throw new AppError("This product already has stock history, so it cannot switch between counted and weighed. Create a new product instead.");
+      throw new AppError("This product has already been used, so it cannot switch between counted and weighed. Create a new product instead.");
     }
     ctx.db.run(`update products set ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ? where id = ?`, ...values, now, id);
   } else {
@@ -141,7 +141,7 @@ function saveProduct(ctx: Ctx, a: z.output<typeof zProduct>): number {
 
   if (a.opening && !a.id) {
     const product = getProduct(ctx, id);
-    if (product.track_expiry && !a.opening.expiry_date) throw new AppError("Enter the expiry date of the opening stock.");
+    if (tracksStock(ctx) && product.track_expiry && !a.opening.expiry_date) throw new AppError("Enter the expiry date of the opening stock.");
     stockIn(ctx, { product, qty_m: a.opening.qty_m, cost4: a.cost4, reason: "opening", ref: { type: "opening", id: null }, source: "opening",
       batch_no: a.opening.batch_no, expiry_date: a.opening.expiry_date });
   }
@@ -187,7 +187,7 @@ define("products.import", MANAGERS, z.object({ rows: z.array(z.unknown()).min(1,
     const warnings: string[] = [];
     const twin = (loose.get(rest) ?? []).find((t) => !t.brand !== !brand);
     if (twin) warnings.push(`The same name and pack size is ${twin.where}${twin.brand ? ` under ${twin.brand}` : " without a brand"}`);
-    if ([row.base_price, ...row.units.map((u) => u.sale_price)].some((p) => p === 0)) warnings.push("No selling rate yet");
+    if ([row.base_price, ...row.units.map((u) => u.sale_price)].some((p) => p === 0)) warnings.push("No selling price yet");
     if (aboveMrp(row, gst)) warnings.push("The selling price is above the MRP");
     if (gst && row.gst_pending) warnings.push("No GST rate yet");
     try {
@@ -216,7 +216,7 @@ define("products.import", MANAGERS, z.object({ rows: z.array(z.unknown()).min(1,
 define("products.delete", MANAGERS, z.object({ id: zId }), (ctx, a) => {
   getProduct(ctx, a.id);
   if (ctx.db.get("select 1 from stock_movements where product_id = ? limit 1", a.id)) {
-    throw new AppError("This product has stock or bill history, so it cannot be deleted. Mark it inactive instead to hide it from billing.", "conflict");
+    throw new AppError("This product is on a bill or in older records, so it cannot be deleted. Mark it inactive instead to hide it from billing.", "conflict");
   }
   ctx.db.run("delete from products where id = ?", a.id);
   audit(ctx, "product.delete", "product", a.id);

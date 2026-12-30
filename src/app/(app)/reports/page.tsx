@@ -48,7 +48,7 @@ export default function ReportsPage() {
 }
 
 function Reports() {
-  const { gst, settings } = useShop();
+  const { gst, settings, stock } = useShop();
   const [tab, setTab] = useState<Tab>("profit");
   const [range, setRange] = useState({ from: `${today().slice(0, 8)}01`, to: today() });
   const [form, setForm] = useState(range);
@@ -100,7 +100,7 @@ function Reports() {
     if (tab === "profit") {
       downloadCsv(`profit_${range.from}_${range.to}.csv`, [...head as any,
         ["Invoices", d.sales.count], ["Billed incl. GST", rs(d.sales.billed)], ["Revenue (taxable, after returns)", rs(d.revenue)], ["Cost of goods sold", rs(d.sales.cost - d.returns.cost)], ["Gross profit", rs(d.gross_profit)],
-        ["Wastage at cost", rs(d.wastage)], ["Expenses", rs(d.expenses)], ["Net profit", rs(d.net_profit)], ["GST on invoices", rs(d.sales.tax)], ["Returns", rs(d.returns.total)], ["Purchases", rs(d.purchases.total)], [],
+        ...(stock || d.wastage ? [["Wastage at cost", rs(d.wastage)]] : []), ["Expenses", rs(d.expenses)], ["Net profit", rs(d.net_profit)], ["GST on invoices", rs(d.sales.tax)], ["Returns", rs(d.returns.total)], ["Purchases", rs(d.purchases.total)], [],
         ["Day", "Invoices", "Billed"], ...d.by_day.map((x: any) => [x.day, x.count, rs(x.total)]), [], ["Method", "Received", "Refunded"], ...d.by_method.map((x: any) => [METHOD_LABELS[x.method as Method], rs(x.received), rs(x.refunded)])]);
     } else downloadCsv(`${tab}_${today()}.csv`, [...head as any, ...sections.flatMap((s) => [[s.title], s.cols.map((c) => c.head), ...s.rows.map((r) => s.cols.map((c) => c.csv(r))), []])]);
   };
@@ -109,7 +109,7 @@ function Reports() {
     <Page>
       <PageHeader title="Reports" actions={<Button onClick={exportCsv} disabled={!d}><Download className="size-4" /> Export CSV</Button>} />
       <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
-        {TABS.filter((t) => t.id !== "gst" || gst).map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted hover:text-text")}>{t.label}</button>)}
+        {TABS.filter((t) => (t.id !== "gst" || gst) && (stock || (t.id !== "stock" && t.id !== "wastage"))).map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted hover:text-text")}>{t.label}</button>)}
       </div>
       {meta.range && (
         <div className="mb-4 flex flex-wrap items-end gap-2">
@@ -122,7 +122,7 @@ function Reports() {
         </div>
       )}
       {tab === "register" && <Field label="Financial year" className="mb-4 w-40">{(p) => <Input {...p} className="num" placeholder="26-27" value={fy} onChange={(e) => setFy(e.target.value)} />}</Field>}
-      {q.error ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : !d ? <Spinner /> : tab === "profit" ? <Profit d={d} /> : (
+      {q.error ? <ErrorNote onRetry={q.reload}>{q.error}</ErrorNote> : !d ? <Spinner /> : tab === "profit" ? <Profit d={d} stock={stock} /> : (
         <div className="space-y-4">
           {sections.map((s) => (
             <Card key={s.title} className="overflow-hidden">
@@ -138,7 +138,7 @@ function Reports() {
   );
 }
 
-function Profit({ d }: { d: any }) {
+function Profit({ d, stock }: { d: any; stock: boolean }) {
   const line = (label: string, value: number, opts: { strong?: boolean; minus?: boolean; hint?: string } = {}) => (
     <div className={cn("flex items-baseline justify-between gap-4 py-1.5", opts.strong && "border-t border-border font-semibold")}>
       <span>{label}{opts.hint && <span className="ml-2 text-xs font-normal text-muted">{opts.hint}</span>}</span>
@@ -152,9 +152,9 @@ function Profit({ d }: { d: any }) {
         {line("Sales (taxable value)", d.sales.taxable, { hint: `${d.sales.count} invoices, after ₹${formatPaise(d.sales.discount)} discount` })}
         {line("Returns", d.returns.taxable, { minus: true, hint: d.returns.count ? `${d.returns.count} credit notes` : undefined })}
         {line("Revenue", d.revenue, { strong: true, hint: "excludes GST" })}
-        {line("Cost of goods sold", d.sales.cost - d.returns.cost, { minus: true, hint: "actual cost of the batches sold" })}
+        {line("Cost of goods sold", d.sales.cost - d.returns.cost, { minus: true, hint: stock ? "actual cost of the batches sold" : d.uncosted ? "some items have no cost entered, so the real profit is lower" : undefined })}
         {line("Gross profit", d.gross_profit, { strong: true, hint: d.revenue > 0 ? `${Math.round((d.gross_profit / d.revenue) * 1000) / 10}% of revenue` : undefined })}
-        {line("Wastage", d.wastage, { minus: true, hint: "damaged, melted, expired — at cost" })}
+        {(stock || d.wastage !== 0) && line("Wastage", d.wastage, { minus: true, hint: "damaged, melted, expired — at cost" })}
         {line("Expenses", d.expenses, { minus: true })}
         {line("Net profit", d.net_profit, { strong: true })}
       </Card>

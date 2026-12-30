@@ -5,6 +5,7 @@ import { ManagersOnly } from "@/components/app-shell";
 import { ProductsTab } from "@/components/products-screen";
 import { StockTab } from "@/components/stock-screen";
 import { PageHeader, cn } from "@/components/ui";
+import { useShop } from "@/lib/session";
 
 export type CatalogTab = "products" | "stock" | "movement";
 const TABS: { id: CatalogTab; label: string; icon: typeof Package }[] = [
@@ -15,7 +16,8 @@ const TABS: { id: CatalogTab; label: string; icon: typeof Package }[] = [
 
 /** Products & stock: one place for the product list, what is in stock now, and how stock moved over a period. */
 export function CatalogScreen() {
-  return <ManagersOnly><Catalog /></ManagersOnly>;
+  const { stock } = useShop();
+  return <ManagersOnly>{stock ? <Catalog /> : <ProductsTab header={<PageHeader title="Products" />} />}</ManagersOnly>;
 }
 
 function Catalog() {

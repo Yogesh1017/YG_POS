@@ -47,6 +47,8 @@ export function summary(ctx: Ctx, from: string, to: string) {
     from, to, sales, returns, purchases, revenue, gross_profit: gross, wastage, expenses, net_profit: gross - wastage - expenses,
     cancelled_count: n(ctx, "select count(*) as v from sales where status = 'cancelled' and sold_on between ? and ?", from, to),
     units_sold_lines: n(ctx, "select count(*) as v from sale_items i join sales s on s.id = i.sale_id where s.status = 'completed' and s.sold_on between ? and ?", from, to),
+    /** Lines sold with no cost on record: the profit above counts their whole price as profit. */
+    uncosted: n(ctx, "select count(*) as v from sale_items i join sales s on s.id = i.sale_id where s.status = 'completed' and i.cost_total = 0 and s.sold_on between ? and ?", from, to),
     by_day: ctx.db.all("select sold_on as day, sum(grand_total) as total, count(*) as count from sales where status = 'completed' and sold_on between ? and ? group by sold_on order by sold_on", from, to),
     by_method: ctx.db.all(`select method, coalesce(sum(case when kind <> 'refund' then amount end), 0) as received, coalesce(sum(case when kind = 'refund' then amount end), 0) as refunded
                            from payments where paid_on between ? and ? group by method order by method`, from, to),

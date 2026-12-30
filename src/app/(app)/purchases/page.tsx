@@ -20,20 +20,21 @@ export default function PurchasesPage() {
 }
 
 function Purchases() {
+  const { stock } = useShop();
   const [range, setRange] = useState({ from: today(-90), to: today() });
   const list = useApi<ListRow[]>("purchases.list", range);
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   return (
     <Page>
-      <PageHeader title="Purchases" description="Enter each supplier bill. Stock, batch, expiry, cost and the amount owed are all updated together." actions={<Button variant="primary" onClick={() => setCreating(true)}><Plus className="size-4" /> New purchase</Button>} />
+      <PageHeader title="Purchases" description={stock ? "Enter each supplier bill. Stock, batch, expiry, cost and the amount owed are all updated together." : "Enter each supplier bill. The cost of each product and the amount owed are updated together."} actions={<Button variant="primary" onClick={() => setCreating(true)}><Plus className="size-4" /> New purchase</Button>} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="From">{(p) => <Input {...p} type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />}</Field>
         <Field label="To">{(p) => <Input {...p} type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />}</Field>
       </div>
       <Card className="overflow-hidden">
         {list.error ? <div className="p-4"><ErrorNote onRetry={list.reload}>{list.error}</ErrorNote></div> : !list.data ? <Spinner />
-          : list.data.length === 0 ? <EmptyState icon={<Truck />} title="No purchases in this period">Enter a supplier bill to add stock.</EmptyState> : (
+          : list.data.length === 0 ? <EmptyState icon={<Truck />} title="No purchases in this period">{stock ? "Enter a supplier bill to add stock." : "Supplier bills you enter show here."}</EmptyState> : (
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-2/60"><tr><th className={th}>Date</th><th className={th}>Supplier</th><th className={th}>Bill no</th><th className={`${th} text-right`}>Total</th><th className={`${th} text-right`}>Unpaid</th><th className={th}>Status</th></tr></thead>
               <tbody className="divide-y divide-border">
@@ -57,7 +58,7 @@ function Purchases() {
 interface Row { key: string; productId: number; unitId: number; qty: string; rate: string; disc: string; gst: string; batch: string; mfg: string; expiry: string }
 
 function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { gst } = useShop();
+  const { gst, stock } = useShop();
   const products = useApi<Product[]>("products.list");
   const suppliers = useApi<Supplier[]>("suppliers.list");
   const [supplierId, setSupplierId] = useState("");
@@ -94,7 +95,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     else if (baseM === null || (product.qty_decimals === 0 && qtyM % 1000 !== 0)) err = "whole quantity";
     else if (gst && product.gst_pending && r.gst.trim() === "") err = "GST %";
     else if (!Number.isFinite(rateBp) || rateBp < 0 || rateBp > 10000) err = "GST %";
-    else if (product.track_expiry && !r.expiry) err = "expiry date";
+    else if (stock && product.track_expiry && !r.expiry) err = "expiry date";
     const amounts = err ? null : computeLine({ qtyMilli: qtyM!, unitPricePaise: rate!, discountPaise: disc!, taxRateBp: gst ? rateBp : 0, priceIncludesTax: inclusive }, true);
     return { r, product, unit, qtyM, rate, disc, rateBp, baseM, err, amounts };
   });
@@ -128,7 +129,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         items: lines.map((l) => ({ product_id: l.product.id, unit_id: l.unit.id, qty_m: l.qtyM, rate: l.rate, discount: l.disc, tax_rate_bp: gst ? l.rateBp : 0, batch_no: l.r.batch, mfg_date: l.r.mfg || null, expiry_date: l.r.expiry || null })),
         paid: paidP > 0 ? { amount: paidP, method, reference } : null,
       });
-      toast.success("Purchase saved and stock added");
+      toast.success(stock ? "Purchase saved and stock added" : "Purchase saved");
       onSaved();
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
@@ -145,7 +146,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         </div>
         {suppliers.data.length === 0 && <p className="text-sm text-warn">Add the supplier first, under Suppliers.</p>}
         <div className="flex flex-wrap items-center gap-4">
-          <div className="min-w-64 flex-1"><ProductCombo products={products.data} onPick={add} showPrice={false} /></div>
+          <div className="min-w-64 flex-1"><ProductCombo products={products.data} onPick={add} showPrice={false} showStock={stock} /></div>
           {gst && <Checkbox label="Rates on this bill include GST" checked={inclusive} onChange={(e) => setInclusive(e.target.checked)} />}
         </div>
         {rows.length > 0 && (
@@ -153,7 +154,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             <table className="w-full text-sm">
               <thead className="bg-surface-2 text-xs text-muted uppercase"><tr>
                 <th className="px-2 py-2 text-left">Product</th><th className="px-2 py-2 text-left">Unit</th><th className="px-2 py-2 text-right">Qty</th><th className="px-2 py-2 text-right">Rate ₹</th><th className="px-2 py-2 text-right">Disc ₹</th>
-                {gst && <th className="px-2 py-2 text-right">GST %</th>}<th className="px-2 py-2 text-left">Batch</th><th className="px-2 py-2 text-left">Expiry</th><th className="px-2 py-2 text-right">Amount</th><th />
+                {gst && <th className="px-2 py-2 text-right">GST %</th>}{stock && <><th className="px-2 py-2 text-left">Batch</th><th className="px-2 py-2 text-left">Expiry</th></>}<th className="px-2 py-2 text-right">Amount</th><th />
               </tr></thead>
               <tbody className="divide-y divide-border">
                 {lines.map((l) => (
@@ -164,8 +165,8 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
                     <td className="px-2 py-1.5"><Input aria-label={`Rate of ${l.product.name}`} className="num h-9 w-24 text-right" inputMode="decimal" value={l.r.rate} onChange={(e) => patchRow(l.r.key, { rate: e.target.value })} /></td>
                     <td className="px-2 py-1.5"><Input aria-label={`Discount on ${l.product.name}`} className="num h-9 w-20 text-right" inputMode="decimal" placeholder="0" value={l.r.disc} onChange={(e) => patchRow(l.r.key, { disc: e.target.value })} /></td>
                     {gst && <td className="px-2 py-1.5"><Input aria-label={`GST percent for ${l.product.name}`} className="num h-9 w-16 text-right" inputMode="decimal" value={l.r.gst} onChange={(e) => patchRow(l.r.key, { gst: e.target.value })} /></td>}
-                    <td className="px-2 py-1.5"><Input aria-label={`Batch number of ${l.product.name}`} className="num h-9 w-24" value={l.r.batch} onChange={(e) => patchRow(l.r.key, { batch: e.target.value })} /></td>
-                    <td className="px-2 py-1.5"><Input aria-label={`Expiry date of ${l.product.name}`} type="date" className="h-9 w-36" aria-invalid={!!l.product.track_expiry && !l.r.expiry} value={l.r.expiry} onChange={(e) => patchRow(l.r.key, { expiry: e.target.value })} /></td>
+                    {stock && <><td className="px-2 py-1.5"><Input aria-label={`Batch number of ${l.product.name}`} className="num h-9 w-24" value={l.r.batch} onChange={(e) => patchRow(l.r.key, { batch: e.target.value })} /></td>
+                    <td className="px-2 py-1.5"><Input aria-label={`Expiry date of ${l.product.name}`} type="date" className="h-9 w-36" aria-invalid={!!l.product.track_expiry && !l.r.expiry} value={l.r.expiry} onChange={(e) => patchRow(l.r.key, { expiry: e.target.value })} /></td></>}
                     <td className="num px-2 py-1.5 text-right font-medium">{l.amounts ? formatPaise(l.amounts.total) : "—"}</td>
                     <td className="px-1"><button aria-label={`Remove ${l.product.name}`} onClick={() => setRows((rs) => rs.filter((r) => r.key !== l.r.key))} className="rounded p-2 text-muted hover:bg-danger-soft hover:text-danger"><Trash2 className="size-4" /></button></td>
                   </tr>
@@ -199,6 +200,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
 function PurchaseDetail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
   const q = useApi<any>("purchases.get", { id });
   const [cancelling, setCancelling] = useState(false);
+  const { stock } = useShop();
   const p = q.data;
   return (
     <Dialog open onClose={onClose} wide title={p ? `Purchase — ${p.supplier_name}` : "Purchase"} footer={p?.status === "completed" && <Button className="text-danger" onClick={() => setCancelling(true)}><Ban className="size-4" /> Cancel purchase</Button>}>
@@ -207,17 +209,17 @@ function PurchaseDetail({ id, onClose, onChanged }: { id: number; onClose: () =>
           {p.status === "cancelled" && <p className="rounded-md bg-danger-soft px-3 py-2 text-danger">Cancelled — {p.cancel_reason}</p>}
           <p className="text-muted">Bill <b className="num text-text">{p.bill_no ?? "—"}</b> dated {formatDate(p.bill_date)} · entered by {p.user_name}{p.note && <> · {p.note}</>}</p>
           <table className="w-full">
-            <thead><tr><th className={th}>Product</th><th className={`${th} text-right`}>Quantity</th><th className={`${th} text-right`}>Rate</th><th className={`${th} text-right`}>GST</th><th className={th}>Batch / expiry</th><th className={`${th} text-right`}>Amount</th></tr></thead>
+            <thead><tr><th className={th}>Product</th><th className={`${th} text-right`}>Quantity</th><th className={`${th} text-right`}>Rate</th><th className={`${th} text-right`}>GST</th>{stock && <th className={th}>Batch / expiry</th>}<th className={`${th} text-right`}>Amount</th></tr></thead>
             <tbody className="divide-y divide-border">{p.items.map((i: any) => (
               <tr key={i.id}><td className={td}>{i.name}</td><td className={`${td} num text-right`}>{formatQtyM(i.qty_m)} {i.unit_name}</td><td className={`${td} num text-right`}>{formatPaise(i.rate)}</td><td className={`${td} num text-right text-muted`}>{i.tax_rate_bp / 100}%</td>
-                <td className={`${td} num text-muted`}>{[i.batch_no, i.expiry_date && `exp ${formatDate(i.expiry_date)}`].filter(Boolean).join(" · ")}</td><td className={`${td} num text-right font-medium`}>{formatPaise(i.line_total)}</td></tr>
+                {stock && <td className={`${td} num text-muted`}>{[i.batch_no, i.expiry_date && `exp ${formatDate(i.expiry_date)}`].filter(Boolean).join(" · ")}</td>}<td className={`${td} num text-right font-medium`}>{formatPaise(i.line_total)}</td></tr>
             ))}</tbody>
           </table>
           <p className="num text-right">Taxable {formatPaise(p.taxable_total)} · GST {formatPaise(p.tax_total)} · <b>Total {formatINR(p.grand_total)}</b> · Paid {formatINR(p.paid_total)} · <span className={p.due_amount > 0 ? "text-warn" : ""}>Unpaid {formatINR(p.due_amount)}</span></p>
         </div>
       )}
       <ConfirmDialog open={cancelling} danger title="Cancel this purchase?" confirmLabel="Cancel purchase" reasonLabel="Reason (required)" onClose={() => setCancelling(false)}
-        message="Its stock is removed and the amount owed to the supplier is reversed. This is only possible while none of that stock has been sold or adjusted."
+        message={stock ? "Its stock is removed and the amount owed to the supplier is reversed. This is only possible while none of that stock has been sold or adjusted." : "The amount owed to the supplier is reversed."}
         onConfirm={async (reason) => { try { await api("purchases.cancel", { id, reason }); toast.success("Purchase cancelled"); setCancelling(false); await q.reload(); onChanged(); } catch (e) { toast.error(errorText(e)); } }} />
     </Dialog>
   );

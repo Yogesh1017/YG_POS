@@ -28,6 +28,13 @@ const sql = (q, ...p) => {
   const db = new DatabaseSync(path.join(dataDir, "ygpos.db"), { readOnly: true });
   try { return db.prepare(q).all(...p); } finally { db.close(); }
 };
+/** Stock counts and expiry dates are off in the app as it ships; there is no switch for them on screen. */
+const countStock = async (on) => {
+  const db = new DatabaseSync(path.join(dataDir, "ygpos.db"), { timeout: 5000 });
+  try { db.prepare("update settings set track_stock = ?").run(on ? 1 : 0); } finally { db.close(); }
+  await page.reload();
+  await page.getByRole("navigation").getByRole("link", { name: on ? "Products & stock" : "Products", exact: true }).waitFor();
+};
 const one = (q, ...p) => Object.values(sql(q, ...p)[0])[0];
 
 let passed = 0;
@@ -129,6 +136,7 @@ await step("settings: owner adds a manager and a cashier", async () => {
 });
 
 await step("products: brand, then a product packed 10 pcs to a box and 12 boxes to a carton, with a quantity price and opening stock", async () => {
+  await countStock(true);                                         // the steps up to the last ones also cover the stock screens
   await nav("Products & stock");
   await page.getByRole("tab", { name: "Products" }).waitFor();
   await page.getByRole("button", { name: "Brands" }).click();
@@ -139,12 +147,14 @@ await step("products: brand, then a product packed 10 pcs to a box and 12 boxes 
   await page.getByRole("button", { name: "Add product" }).click();
   const d = dialog();
   await L("Product name", d).fill("Vanilla Cup");
-  await L("Brand", d).selectOption({ label: "Frosty" });
+  await L("Brand", d).fill("frosty");                             // the brand that exists, not a second one
   await L("Pack size", d).fill("100 ml");
   eq(await L("HSN code", d).inputValue(), "21050000", "a new product starts with the HSN code of ice cream");
+  eq(await L("GST %", d).inputValue(), "5", "and with its GST");
   await L("HSN code", d).fill("2105");
   await L("GST %", d).fill("18");
   await L("Selling price for 1 pcs (₹)", d).fill("10");
+  await d.getByRole("button", { name: "Boxes, cartons and more details" }).click();
   await L("Cost of 1 pcs (₹)", d).fill("7");
   await d.getByRole("button", { name: /Add packing unit/ }).click();
   await L("Packing unit", d).fill("Box");
@@ -651,6 +661,96 @@ await step("half a page: a bill prints twice on one sheet up to the last product
   eq(`${next.copies}, ${next.pages}`, "1, 1", "one product more: once, on a full page");
   expect((await print(short)).copies === 1, "a very long bill prints once");
   eq(Number(one("select count(*) from sales")) - Number(salesBefore), made, "two copies are still one sale");
+});
+
+await step("no stock counts: nothing on any page asks for, shows or warns about stock or expiry; a product needs only a name and a price", async () => {
+  await countStock(false);
+  const quiet = async (where, scope = page.locator("main")) => {
+    const found = (await scope.innerText()).match(/.*(stock|expir|batch|wastage|melted|running low).*/i);
+    expect(!found, `${where} says "${found?.[0]}"`);
+  };
+  await nav("Products");
+  await page.getByRole("heading", { name: "Products", exact: true }).waitFor();
+  eq(await page.getByRole("tab").count(), 0, "no stock tabs");
+  await quiet("the product list");
+  await page.getByRole("button", { name: "Add product" }).click();
+  const d = dialog();
+  await d.getByRole("button", { name: "Add product", exact: true }).click();
+  await d.getByText("Enter the product name.").waitFor();
+  await L("Product name", d).fill("Sample Item 1");
+  await d.getByRole("button", { name: "Add product", exact: true }).click();
+  await d.getByText("Enter the selling price.").waitFor();
+  await L("Selling price for 1 pcs (₹)", d).fill("25");
+  await shot("product-form");
+  await d.getByRole("button", { name: "Boxes, cartons and more details" }).click();
+  await quiet("the product form", d);
+  await d.getByRole("button", { name: "Fewer details" }).click();
+  await L("Brand", d).fill("Sample Brand");                       // a new brand is made on the way
+  await d.getByRole("button", { name: "Add product", exact: true }).click();
+  await toast("Product added");
+  await dialog().waitFor({ state: "detached" });
+  const p = sql("select p.id, b.name as brand, p.hsn_code, p.tax_rate_bp, p.track_expiry, p.mrp from products p join brands b on b.id = p.brand_id where p.name = 'Sample Item 1'")[0];
+  eq(JSON.stringify([p.brand, p.hsn_code, p.tax_rate_bp, p.track_expiry, p.mrp]), JSON.stringify(["Sample Brand", "21050000", 500, 0, null]), "the rest is filled in or left empty");
+
+  await page.getByRole("button", { name: "Add from Excel" }).click();
+  await quiet("the import page", dialog());
+  await dialog().getByLabel("Product sheet").setInputFiles({ name: "list.csv", mimeType: "text/csv", buffer: Buffer.from("Brand,Product name,Pack size,MRP\nSample Brand,Sample Item 2,24 Pcs,30\n") });
+  await dialog().getByText("1 ready to add").waitFor();
+  await dialog().getByText("billing asks for it").waitFor();
+  await quiet("the checked list", dialog());
+  await dialog().getByRole("button", { name: "Add 1 product" }).click();
+  await toast("1 product added");
+
+  await page.keyboard.press("F1");
+  await addLine("Sample Item 2", 3);
+  await page.getByText("No selling price yet. Type the rate").waitFor();
+  await saveInvoice();                                            // not at 0
+  await toast(/Sample Item 2.*No selling price yet/);
+  await L("Rate for line 1").fill("20");
+  await quiet("billing");
+  await saveInvoice();
+  const no = await savedNo();
+  await newInvoice();
+  eq(sql("select grand_total from sales where invoice_no = ?", no)[0].grand_total, 6300, "3 x 20 + 5%");
+
+  await nav("Purchases");
+  await page.getByRole("button", { name: "New purchase" }).click();
+  await L("Supplier", dialog()).selectOption({ label: "Frosty Distributor" });
+  await L("Search products", dialog()).fill("vanilla");
+  await quiet("the purchase product list", dialog());
+  await page.keyboard.press("Enter");                             // this one used to need an expiry date
+  await L("Quantity of Vanilla Cup", dialog()).fill("1");
+  await L("Rate of Vanilla Cup", dialog()).fill("900");
+  await quiet("the purchase form", dialog());
+  await dialog().getByRole("button", { name: "Save purchase" }).click();
+  await toast("Purchase saved");
+  await dialog().waitFor({ state: "detached" });
+  await quiet("Purchases");
+
+  await nav("Invoices");
+  await L("Search").fill(no);
+  await page.getByRole("button", { name: "Show" }).click();
+  await page.getByRole("cell", { name: no, exact: true }).click();
+  await dialog().getByRole("button", { name: "Return goods" }).click();
+  await quiet("Return goods", dialog());
+  await dialog().getByLabel(/Quantity of .*Sample Item 2.* returned/).fill("1");
+  await dialog().getByRole("button", { name: "Record return" }).click();
+  await toast(/Credit note .* recorded/);
+  await page.locator("dialog[open]").first().getByLabel("Close").click();
+
+  await nav("Dashboard");
+  await page.getByText("Today's sales").waitFor();
+  await quiet("the dashboard");
+  await shot("dashboard-no-stock");
+  await nav("Reports");
+  await page.getByRole("heading", { name: "Profit" }).waitFor();
+  const tabs = await page.getByRole("tab").allInnerTexts();
+  eq(tabs.join(", "), "Sales and profit, Products, Customers, Purchases, Outstanding, GST, Invoice register", "report tabs");
+  for (const tab of tabs.slice(1)) { await page.getByRole("tab", { name: tab, exact: true }).click(); await page.locator("main h2").first().waitFor(); await quiet(`the ${tab} report`); }
+  await page.goto(`${APP}/products/?tab=stock`);                   // an old address
+  await page.getByRole("button", { name: "Add product" }).waitFor();
+  await quiet("the old stock address");
+  expect(Number(one("select count(*) from stock_batches where expiry_date is not null")) >= 2, "what was recorded before is still there");
 });
 
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {

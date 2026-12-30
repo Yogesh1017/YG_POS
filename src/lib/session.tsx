@@ -51,8 +51,8 @@ export function useSession(): SessionValue {
 }
 
 /** For screens inside the signed-in area, where the user and business settings are guaranteed. */
-export function useShop(): { user: User; settings: Settings; role: Role; canManage: boolean; isOwner: boolean; gst: boolean; refresh: () => Promise<void> } {
+export function useShop(): { user: User; settings: Settings; role: Role; canManage: boolean; isOwner: boolean; gst: boolean; /** Stock counts and expiry dates are shown */ stock: boolean; refresh: () => Promise<void> } {
   const s = useSession();
   if (!s.user || !s.settings) throw new Error("useShop used outside the signed-in area");
-  return { user: s.user, settings: s.settings, role: s.user.role, canManage: s.user.role !== "cashier", isOwner: s.user.role === "owner", gst: !!s.settings.gst_registered, refresh: s.refresh };
+  return { user: s.user, settings: s.settings, role: s.user.role, canManage: s.user.role !== "cashier", isOwner: s.user.role === "owner", gst: !!s.settings.gst_registered, stock: !!s.settings.track_stock, refresh: s.refresh };
 }

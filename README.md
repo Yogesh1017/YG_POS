@@ -1,6 +1,6 @@
 # YG POS
 
-**Offline billing, stock and accounts software for a wholesale ice cream distributor in India.**
+**Offline billing and accounts software for a wholesale ice cream distributor in India.**
 
 YG POS is a Windows desktop application. It runs entirely on one computer and keeps all of its
 data in a local database file. It needs no internet connection, no server and no online account.
@@ -32,7 +32,7 @@ process payments: cash, UPI, card and bank payments are recorded, not collected.
 | **Products from Excel** | Add many products at once from an .xlsx or CSV sheet; the list is checked and shown first, duplicates are skipped |
 | **Pricing** | A rate per packing unit, quantity prices ("₹1,050 a carton from 5 cartons"), special rates per customer. A hand-typed rate needs an owner or manager |
 | **Customer credit** | Paid, part-paid and credit invoices; credit limits; opening balances; payments applied to the oldest dues first; a ledger and printable statement per customer |
-| **Stock** | Batches with expiry dates, oldest expiry sold first, expired stock blocked from sale; write-offs for damaged, melted and expired goods; stock counts and full history |
+| **Stock** (off; kept in the code, see `settings.track_stock`) | Batches with expiry dates, oldest expiry sold first, expired stock blocked from sale; write-offs for damaged, melted and expired goods; stock counts and full history |
 | **Purchases** | Supplier bills add stock with batch, expiry and true cost; supplier balances, payments and ledgers |
 | **Returns** | Cancel an invoice, or return part of it — even part of a carton — against a credit note. Returned goods go back on sale or into wastage |
 | **GST** | Optional. GSTIN with check-digit validation, CGST + SGST or IGST by customer state, a rate and HSN code per product, rates before or including GST |
@@ -84,8 +84,8 @@ checksum (`SHA256SUMS.txt`) for checking the download.
 3. **Settings → Backup and restore:** choose a second backup location on a USB or external drive.
 4. **Settings → Printing:** pick the A4 and thermal printers (install them in Windows first).
 5. **Settings → Users:** add logins for staff.
-6. Add products with their packing and rates, then customers and suppliers. Enter existing stock
-   and balances as opening figures.
+6. Add products (a name and a selling price are enough, or a whole list from Excel), then customers
+   and suppliers. Enter what they already owe as opening balances.
 
 ### Keyboard
 
@@ -100,7 +100,7 @@ checksum (`SHA256SUMS.txt`) for checking the download.
 
 ### Where the data lives
 
-- Database: `%APPDATA%\YG POS\data\ygpos.db` (also reachable from **Help → Open data folder**).
+- Database: `%APPDATA%\yg-pos\data\ygpos.db` (also reachable from **Help → Open data folder**).
 - Backups: the `backups` folder beside it, and the second location chosen in Settings.
 - Uninstalling the app does not delete the data.
 

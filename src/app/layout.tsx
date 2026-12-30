@@ -9,7 +9,7 @@ import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
   title: "YG POS",
-  description: "Wholesale billing and stock",
+  description: "Wholesale billing",
 };
 export const viewport: Viewport = {
   themeColor: "#14532d",

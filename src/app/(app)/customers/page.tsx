@@ -146,7 +146,7 @@ function PreviousBillsDialog({ customer, onClose }: { customer: Customer; onClos
   const owed = (bills.data ?? []).reduce((s, b) => s + b.due, 0);
   return (
     <Dialog open onClose={onClose} wide title={`Previous bills — ${customer.name}`}>
-      <p className="mb-4 text-sm text-muted">Bills this customer still owes from before you used this app. They are added to the customer&apos;s balance and ledger, and payments settle them oldest first. They do not change stock or GST, because those bills were already issued.</p>
+      <p className="mb-4 text-sm text-muted">Bills this customer still owes from before you used this app. They are added to the customer&apos;s balance and ledger, and payments settle them oldest first. They do not change GST, because those bills were already issued.</p>
       <form onSubmit={add} noValidate className="mb-4 grid gap-3 rounded-lg bg-surface-2 p-3 sm:grid-cols-[8rem_10rem_9rem_1fr_auto] sm:items-end">
         <Field label="Bill no">{(p) => <Input {...p} autoFocus className="num" value={v.bill_no} onChange={(e) => setV({ ...v, bill_no: e.target.value })} />}</Field>
         <Field label="Bill date">{(p) => <Input {...p} type="date" max={today()} value={v.bill_date} onChange={(e) => setV({ ...v, bill_date: e.target.value })} />}</Field>

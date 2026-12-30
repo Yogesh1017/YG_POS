@@ -366,4 +366,8 @@ alter table sale_items add column mrp integer check (mrp is null or mrp > 0);
 alter table customers add column pan text;
 alter table sales add column customer_pan text;
 `,
+  /* 6 — stock counts and expiry dates are off: no screen asks for them or shows them. What is already recorded is kept, and sales
+     and purchases still write their movements, so setting this to 1 brings the stock screens back with nothing lost. */ `
+alter table settings add column track_stock integer not null default 0 check (track_stock in (0, 1));
+`,
 ];

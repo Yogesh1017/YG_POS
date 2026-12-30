@@ -19,7 +19,7 @@ describe("reading a product sheet", () => {
       [7, "Snow & Co Choco <Chip> Sundae", true], [8, "Frosty Mango Bar 60 ml", true], [9, "Frosty Kulfi 60 ml", false], [11, "Frosty Cone 120 ml", false]]);
     expect(lines[0].product).toMatchObject({ hsn_code: "2105", mrp: R(10), base_price: R(9.5), tax_rate_bp: 500, gst_pending: false, units: [], track_expiry: false });
     expect(lines[1].product).toMatchObject({ mrp: R(20), base_price: 0 });
-    expect(lines[3].product).toMatchObject({ mrp: R(60.5), base_price: R(55.25), hsn_code: "21050000", gst_pending: true });   // no code in the sheet: ice cream
+    expect(lines[3].product).toMatchObject({ mrp: R(60.5), base_price: R(55.25), hsn_code: "21050000", tax_rate_bp: 500, gst_pending: false });   // no code or GST in the sheet: ice cream at 5%
     expect(lines[5].error).toMatch(/GST reads as 0.05%. Type 5/);
     expect(lines[6].error).toMatch(/HSN code "21" should be 4 to 8 digits/);
     expect(lines[6].error).toMatch(/MRP "abc" is not an amount/);
@@ -52,13 +52,13 @@ describe("reading a product sheet", () => {
 
 describe("adding many products at once", () => {
   const rows = (text: string) => csv(text).lines.map((l) => l.product);
-  const LIST = "Brand,Product name,Pack size,HSN code,MRP,Selling price,GST %\nFrosty,Vanilla,50 ml,2105,10,9,5\nFrosty,Vanilla,80 ml,2105,20,,5\nSnow,Kulfi,60 ml,,25,30,\n";
+  const LIST = "Brand,Product name,Pack size,HSN code,MRP,Selling price,GST %\nFrosty,Vanilla,50 ml,2105,10,9,5\nFrosty,Vanilla,80 ml,2105,20,,5\nSnow,Kulfi,60 ml,0403,25,30,\n";
 
   it("the check saves nothing; adding goes through the normal product rules, without stock or cost", () => {
     const shop = newShop();
     const r = shop.ok<any>(shop.manager, "products.import", { rows: rows(LIST), dry_run: true });
     expect(r.saved).toBe(0);
-    expect(r.results.map((x: any) => [x.status, x.warnings])).toEqual([["ok", []], ["ok", ["No selling rate yet"]], ["ok", ["The selling price is above the MRP", "No GST rate yet"]]]);
+    expect(r.results.map((x: any) => [x.status, x.warnings])).toEqual([["ok", []], ["ok", ["No selling price yet"]], ["ok", ["The selling price is above the MRP", "No GST rate yet"]]]);
     for (const t of ["products", "brands", "product_units", "audit_log where action like 'product%'"]) expect(shop.sql(`select count(*) as n from ${t}`)[0].n).toBe(0);
     expect(shop.ok<any>(shop.manager, "products.import", { rows: rows(LIST).map((x) => ({ ...x, cost4: 999, opening: { qty_m: Q(50) } })), dry_run: false }).saved).toBe(3);
     const list = shop.ok<any[]>(shop.owner, "products.list");

@@ -53,6 +53,9 @@ export function stockIn(ctx: Ctx, a: {
   return id;
 }
 
+/** Whether this shop keeps stock counts and expiry dates. When it does not, nothing asks for them. */
+export const tracksStock = (ctx: Ctx): boolean => !!ctx.db.get<{ v: number }>("select track_stock as v from settings where id = 1")!.v;
+
 /** Put a quantity back into the batch it came from (cancelled bill, returned goods). */
 export function stockBack(ctx: Ctx, product: ProductRow, alloc: Allocation, qtyM: number, reason: Reason, ref: Ref): void {
   if (alloc.batch_id !== null) {

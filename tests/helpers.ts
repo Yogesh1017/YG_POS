@@ -66,6 +66,9 @@ export const addStock = (shop: Shop, productId: number, qty: number, over: Recor
 export const stockOf = (shop: Shop, productId: number): number =>
   shop.ok<any[]>(shop.owner, "products.list").find((p) => p.id === productId).on_hand_m / 1000;
 
+/** Turn on stock counts and expiry dates, which are off in a new or updated shop. */
+export const countStock = (shop: Shop): Shop => { shop.core.db.run("update settings set track_stock = 1"); return shop; };
+
 /** Totals that must always hold, whatever happened before. */
 export function checkBooks(shop: Shop): string[] {
   const problems: string[] = [];

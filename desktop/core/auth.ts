@@ -29,7 +29,7 @@ const BUSINESS_COLS = ["business_name", "legal_name", "phone", "email", "address
   "default_tax_rate_bp", "prices_include_tax", "round_off_total", "invoice_prefix", "invoice_terms", "bank_details", "receipt_footer"] as const;
 
 const newRecoveryKey = (): string => randomBytes(10).toString("hex").toUpperCase().match(/.{4}/g)!.join("-");
-const publicSettings = "select business_name, legal_name, phone, email, address, city, pincode, state_code, gst_registered, gstin, default_tax_rate_bp, prices_include_tax, round_off_total, invoice_prefix, invoice_terms, bank_details, receipt_footer, setup_complete from settings where id = 1";
+const publicSettings = "select business_name, legal_name, phone, email, address, city, pincode, state_code, gst_registered, gstin, default_tax_rate_bp, prices_include_tax, round_off_total, invoice_prefix, invoice_terms, bank_details, receipt_footer, setup_complete, track_stock from settings where id = 1";
 
 define("app.status", "public", z.object({}), (ctx) => {
   const s = ctx.db.get<{ setup_complete: number; business_name: string }>("select setup_complete, business_name from settings where id = 1")!;

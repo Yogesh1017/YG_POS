@@ -14,7 +14,7 @@ const NAV: { href: string; label: string; icon: typeof Package; roles: Role[]; k
   { href: "/sales-summary/", label: "Sales", icon: BarChart3, roles: ALL },
   { href: "/sales/", label: "Invoices", icon: ReceiptText, roles: ALL },
   { href: "/customers/", label: "Customers", icon: Users, roles: ALL },
-  { href: "/products/", label: "Products & stock", icon: Package, roles: MGR },
+  { href: "/products/", label: "Products", icon: Package, roles: MGR },
   { href: "/purchases/", label: "Purchases", icon: Truck, roles: MGR },
   { href: "/suppliers/", label: "Suppliers", icon: Factory, roles: MGR },
   { href: "/cashbook/", label: "Receipts & payments", icon: Wallet, roles: MGR },
@@ -52,7 +52,7 @@ function ThemeToggle() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { settings, user, role, canManage } = useShop();
+  const { settings, user, role, canManage, stock } = useShop();
   const { signOut } = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium",
             isActive(n.href) ? "bg-primary text-primary-fg" : "text-text hover:bg-surface-2",
           )}>
-            <n.icon className="size-4" aria-hidden /> {n.label}
+            <n.icon className="size-4" aria-hidden /> {n.label}{stock && n.href === "/products/" && " & stock"}
           </Link>
         ))}
       </nav>

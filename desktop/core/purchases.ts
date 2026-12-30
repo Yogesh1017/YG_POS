@@ -2,7 +2,7 @@ import { z } from "zod";
 import { computeLine } from "../../src/lib/tax";
 import { toBaseM } from "../../src/lib/units";
 import { MANAGERS, audit, define, type Ctx } from "./core";
-import { getProduct, printName, stockIn } from "./stock";
+import { getProduct, printName, stockIn, tracksStock } from "./stock";
 import { AppError, divRound, zBoolD, zDate, zId, zMethod, zMoney, zOptText, zQtyM, zRef } from "./util";
 
 export function loadPurchase(ctx: Ctx, id: number) {
@@ -41,6 +41,8 @@ define("purchases.create", MANAGERS, z.object({
   }
   const gst = !!ctx.db.get<{ gst_registered: number }>("select gst_registered from settings where id = 1")!.gst_registered;
 
+  const expiry = tracksStock(ctx);
+
   const lines = a.items.map((it, i) => {
     const product = getProduct(ctx, it.product_id);
     const unit = ctx.db.get<{ id: number; name: string; factor_m: number }>("select * from product_units where id = ? and product_id = ?", it.unit_id, it.product_id);
@@ -49,7 +51,7 @@ define("purchases.create", MANAGERS, z.object({
     const baseQtyM = toBaseM(it.qty_m, unit.factor_m);
     if (baseQtyM === null || baseQtyM <= 0) throw new AppError(`Line ${i + 1}: that quantity does not make a whole number of ${product.base_unit}.`);
     if (gst && product.gst_pending && it.tax_rate_bp == null) throw new AppError(`Line ${i + 1}: enter the GST rate for ${product.name}.`);
-    if (product.track_expiry && !it.expiry_date) throw new AppError(`Line ${i + 1}: enter the expiry date for ${product.name}.`);
+    if (expiry && product.track_expiry && !it.expiry_date) throw new AppError(`Line ${i + 1}: enter the expiry date for ${product.name}.`);
     if (it.expiry_date && it.mfg_date && it.expiry_date < it.mfg_date) throw new AppError(`Line ${i + 1}: the expiry date is before the manufacturing date.`);
     const amounts = computeLine({ qtyMilli: it.qty_m, unitPricePaise: it.rate, discountPaise: it.discount, taxRateBp: it.tax_rate_bp ?? product.tax_rate_bp, priceIncludesTax: !!a.rates_include_tax }, true);
     if (it.discount > amounts.gross) throw new AppError(`Line ${i + 1}: the discount is more than the line amount.`);
@@ -96,17 +98,19 @@ define("purchases.list", MANAGERS, z.object({ from: zDate.nullish(), to: zDate.n
 });
 define("purchases.get", MANAGERS, z.object({ id: zId }), (ctx, a) => loadPurchase(ctx, a.id));
 
-/** Undo a purchase entered by mistake. Only possible while none of its stock has been sold or written off. */
+/** Undo a purchase entered by mistake. Where stock is counted, only possible while none of it has been sold or written off. */
 define("purchases.cancel", MANAGERS, z.object({ id: zId, reason: z.string().trim().min(3, "Give a reason for cancelling").max(200) }), (ctx, a) => {
   const p = ctx.db.get<{ id: number; status: string; supplier_id: number; due_amount: number; grand_total: number; bill_no: string | null }>("select * from purchases where id = ?", a.id);
   if (!p) throw new AppError("Purchase not found.", "not_found");
   if (p.status === "cancelled") return loadPurchase(ctx, p.id);
   const batches = ctx.db.all<{ id: number; product_id: number; qty_m: number; received_m: number; cost4: number; name: string }>(
     "select b.*, pr.name from stock_batches b join products pr on pr.id = b.product_id where b.purchase_id = ?", p.id);
-  const touched = batches.find((b) => b.qty_m !== b.received_m);
+  const touched = tracksStock(ctx) && batches.find((b) => b.qty_m !== b.received_m);
   if (touched) throw new AppError(`Some of the ${touched.name} from this purchase has already been sold or adjusted, so the purchase cannot be cancelled. Correct the stock with an adjustment instead.`, "conflict");
   for (const b of batches) {
     ctx.db.run("update stock_batches set qty_m = 0 where id = ?", b.id);
+    // Without stock counts a bill can be undone after some of it was sold; what was sold is then sold without stock on record.
+    if (b.received_m > b.qty_m) ctx.db.run("update products set shortfall_m = shortfall_m + ? where id = ?", b.received_m - b.qty_m, b.product_id);
     ctx.db.run(`insert into stock_movements (product_id, batch_id, qty_m, reason, ref_type, ref_id, cost4, note, moved_on, created_by, created_at) values (?, ?, ?, 'purchase_cancel', 'purchase', ?, ?, ?, ?, ?, ?)`,
       b.product_id, b.id, -b.received_m, p.id, b.cost4, a.reason, ctx.today, ctx.user.id, ctx.now.toISOString());
   }

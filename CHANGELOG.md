@@ -3,19 +3,21 @@
 ## Unreleased
 
 ### Added
-- **Add from Excel** (Products): add many products at once from an .xlsx or CSV sheet with Brand, Product name, Pack size, HSN code, MRP, Selling price and GST %. The list is checked and shown before anything is saved; duplicates are skipped. Stock and cost are never taken from the sheet.
+- **Add from Excel** (Products): add many products at once from an .xlsx or CSV sheet with Brand, Product name, Pack size, HSN code, MRP, Selling price and GST %. The list is checked and shown before anything is saved; duplicates are skipped. Only the product name is needed in the sheet.
 - A new product starts with the HSN code of ice cream (21050000), in the form and in a sheet without codes. It can be changed.
 - **PAN** of a customer without a GSTIN, printed on the bill. Address, state and PAN can be entered when a customer is added while billing.
 - An installer made for one shop can carry that shop's details (`shop-details.json`). They fill the first-run form, or settings that are still empty; nothing already typed is replaced.
 - **MRP** on every product, separate from the selling price, with a note when the selling price is above it.
-- A product can be added before its selling price or GST rate is known. It cannot be billed until they are set.
+- A product in a sheet can be added before its selling price is known. Billing then asks for the price.
+- **Adding a product needs only its name and selling price.** Brand (picked or typed new), pack size, MRP, HSN and GST are on the same short form; boxes, cartons and the rest are folded away. Ice cream without a GST rate is taken as 5%.
 
 ### Changed
 - **The A4 bill** has a new layout with MRP, Free, Rate, Scheme and Tax% columns ruled down the page, the totals in a box, and tax by rate below. Its title, the line under the shop name and the address line are set in Settings → Printing. The first print of a new bill says Original, later ones Duplicate.
 - **Two copies on one sheet:** a bill short enough for half an A4 page prints twice on it, Original above and Duplicate below, with a line to cut along. A longer bill takes the full page as before. A saved PDF holds the bill once.
 - The invoice number prefix can be left empty, for numbers like 26-27/1.
 - **CGST and SGST are always the same amount.** They could differ by a paisa for every line with an odd paisa of tax. They are now worked out on the value of all lines with the same rate. A paisa left over goes into the taxable amount when rates include GST, and into the round-off when they do not; the bill total does not change. Bills already saved stay as they were printed.
-- **New invoice no longer shows stock**, and never stops or asks for approval because of it. Stock is still kept: whatever is sold beyond the stock on record shows as minus on the stock screens. Rate and credit-limit approvals are unchanged.
+- **No stock counts and no expiry dates.** No page asks for them, shows them or warns about them: products, billing, purchases, returns, dashboard and reports. A supplier's bill can be cancelled even after some of it was sold. What was recorded before is kept in the database (`settings.track_stock` brings the stock pages back). Rate and credit-limit approvals are unchanged.
+- The dashboard shows profit only when costs have been entered, so sales are not read as profit.
 - The database is upgraded automatically on first start (a backup is taken first).
 
 ## 1.3.0 — 2026-12-01

@@ -32,4 +32,6 @@ export const COMMON_GST_RATES = [0, 5, 12, 18, 28];
 export const UNITS = ["pcs", "kg", "g", "ltr", "ml", "m", "box", "pack", "dozen", "pair", "set"];
 
 /** Ice cream has one HSN code, whichever company makes it. A new product starts with it. */
+/** GST on ice cream, in basis points: used where no rate is given for that HSN code. */
+export const ICE_CREAM_GST_BP = 500;
 export const ICE_CREAM_HSN = "21050000";

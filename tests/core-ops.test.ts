@@ -4,14 +4,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { backupNow, createCore, inspectBackup, prune, restoreBackup } from "../desktop/core";
 import { MIGRATIONS } from "../desktop/core/migrations";
-import { C4, Q, R, addStock, checkBooks, cup, customer, newShop, ref, stockOf, supplier } from "./helpers";
+import { countStock, C4, Q, R, addStock, checkBooks, cup, customer, newShop, ref, stockOf, supplier } from "./helpers";
 
 const line = (p: any, unit: number, qty: number, price: number) => ({ product_id: p.id, unit_id: unit, qty_m: Q(qty), unit_price: R(price) });
 const TODAY = "2026-11-16";
 
 describe("purchases and suppliers", () => {
   it("a purchase adds stock in base units, sets the real cost, and records what is owed", () => {
-    const shop = newShop();
+    const shop = countStock(newShop());
     const p = cup(shop, { track_expiry: true, cost4: 0 });
     const s = supplier(shop, { opening_balance: R(1000) });
     const base = { supplier_id: s.id, bill_no: "AM/441", bill_date: TODAY };
@@ -49,7 +49,7 @@ describe("purchases and suppliers", () => {
     expect(r.purchases).toMatchObject({ count: 1, total: R(2124) });
   });
   it("a purchase can be cancelled only while none of its stock has moved", () => {
-    const shop = newShop();
+    const shop = countStock(newShop());
     const p = cup(shop);
     const s = supplier(shop);
     const mk = () => shop.ok<any>(shop.manager, "purchases.create", { client_ref: ref(), supplier_id: s.id, bill_date: TODAY, items: [{ product_id: p.id, unit_id: p.box, qty_m: Q(10), rate: R(70) }] });
@@ -121,7 +121,7 @@ describe("damaged, melted, expired and returned stock", () => {
     expect(stockOf(shop, p.id)).toBe(100);
   });
   it("cancelling a bill puts stock back in its batches, clears the due, and records the refund", () => {
-    const shop = newShop();
+    const shop = countStock(newShop());
     const p = cup(shop, { track_expiry: true });
     addStock(shop, p.id, 30, { expiry_date: "2027-01-01", batch_no: "A" });
     addStock(shop, p.id, 30, { expiry_date: "2027-02-01", batch_no: "B" });

@@ -79,8 +79,8 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
     const special = customer ? ctx.db.get<{ price: number }>("select price from customer_prices where customer_id = ? and unit_id = ?", customer.id, unit.id)?.price : undefined;
     const rule = resolvePrice(unit.sale_price, tiers, special, it.qty_m);
     // A product can be listed before its rate or GST is known. It must never go out free or untaxed by accident.
-    if (settings.gst_registered && product.gst_pending) throw new AppError(`Line ${i + 1}: ${product.name} has no GST rate yet. Set it in Products & stock before billing.`);
-    if (it.unit_price === 0 && rule.price === 0) throw new AppError(`Line ${i + 1}: ${product.name} has no selling rate per ${unit.name} yet. Type the rate, or set it in Products & stock.`);
+    if (settings.gst_registered && product.gst_pending) throw new AppError(`Line ${i + 1}: ${product.name} has no GST rate yet. Set it in Products before billing.`);
+    if (it.unit_price === 0 && rule.price === 0) throw new AppError(`Line ${i + 1}: ${product.name} has no selling rate per ${unit.name} yet. Type the rate, or set it in Products.`);
     const manual = it.unit_price !== rule.price;
     if (manual) problems.push({ type: "price", message: `${product.name}: rate ₹${(it.unit_price / 100).toFixed(2)} per ${unit.name} instead of ₹${(rule.price / 100).toFixed(2)}` });
     const gross = lineGross(it.qty_m, it.unit_price);

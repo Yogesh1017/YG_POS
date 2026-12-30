@@ -75,7 +75,7 @@ export function SalesScreen() {
 }
 
 export function SaleDetail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged?: () => void }) {
-  const { settings, canManage } = useShop();
+  const { settings, canManage, stock } = useShop();
   const q = useApi<Sale>("sales.get", { id });
   const [cancelling, setCancelling] = useState(false);
   const [returning, setReturning] = useState(false);
@@ -117,7 +117,7 @@ export function SaleDetail({ id, onClose, onChanged }: { id: number; onClose: ()
       )}
       {printer.element}
       <ConfirmDialog open={cancelling} danger title="Cancel this invoice?" confirmLabel="Cancel invoice" reasonLabel="Reason (required)" onClose={() => setCancelling(false)}
-        message={<>The goods go back into stock, any balance due is removed, and money received is recorded as refunded. The invoice number stays in the register as cancelled. This cannot be undone.</>}
+        message={<>{stock && "The goods go back into stock. "}Any balance due is removed, and money received is recorded as refunded. The invoice number stays in the register as cancelled. This cannot be undone.</>}
         onConfirm={async (reason) => {
           try {
             await api("sales.cancel", { id, reason });
@@ -137,6 +137,7 @@ function ReturnDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () => vo
   const products = useApi<{ id: number; base_unit: string }[]>("products.list");
   const baseUnit = (pid: number) => products.data?.find((p) => p.id === pid)?.base_unit ?? "units";
   const [qty, setQty] = useState<Record<number, string>>({});
+  const { stock } = useShop();
   const [disp, setDisp] = useState<Record<number, string>>({});
   const [method, setMethod] = useState<Method>("cash");
   const [reason, setReason] = useState("");
@@ -169,7 +170,7 @@ function ReturnDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () => vo
     <Dialog open onClose={onClose} wide title="Return goods" footer={<><Button onClick={onClose} disabled={busy}>Back</Button><Button variant="primary" loading={busy} onClick={() => void submit()}>Record return</Button></>}>
       <div className="space-y-4 text-sm">
         <table className="w-full">
-          <thead><tr><th className={th}>Item</th><th className={`${th} text-right`}>Can return</th><th className={`${th} text-right`}>Returning</th><th className={th}>Condition</th></tr></thead>
+          <thead><tr><th className={th}>Item</th><th className={`${th} text-right`}>Can return</th><th className={`${th} text-right`}>Returning</th>{stock && <th className={th}>Condition</th>}</tr></thead>
           <tbody className="divide-y divide-border">
             {items.map((i) => {
               const left = i.base_qty_m - i.returned_base_m, unit = baseUnit(i.product_id);
@@ -184,17 +185,17 @@ function ReturnDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () => vo
                       <Button size="sm" variant="ghost" onClick={() => setQty({ ...qty, [i.id]: formatQtyM(left) })}>All</Button>
                     </span>
                   </td>
-                  <td className={td}>
+                  {stock && <td className={td}>
                     <Select aria-label={`Condition of ${i.name}`} className="h-9 w-44" value={disp[i.id] ?? "restock"} onChange={(e) => setDisp({ ...disp, [i.id]: e.target.value })}>
                       <option value="restock">Good — back to stock</option><option value="melted">Melted</option><option value="damaged">Damaged</option><option value="expired">Expired</option>
                     </Select>
-                  </td>
+                  </td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <p className="text-xs text-muted">Quantities are in the smallest unit, so part of a carton can be returned. Melted, damaged or expired goods are recorded as wastage and do not go back on sale.</p>
+        <p className="text-xs text-muted">Quantities are in the smallest unit, so part of a carton can be returned.{stock && " Melted, damaged or expired goods are recorded as wastage and do not go back on sale."}</p>
         <div className="grid grid-cols-2 gap-4">
           <Field label="If a refund is due, paid by" hint="Any balance due on this invoice is reduced first.">{(p) => <Select {...p} value={method} onChange={(e) => setMethod(e.target.value as Method)}>{Object.entries(METHOD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
           <Field label="Reason">{(p) => <Input {...p} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>

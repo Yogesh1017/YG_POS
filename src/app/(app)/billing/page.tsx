@@ -74,9 +74,9 @@ export default function BillingPage() {
     else if (qtyM === null) error = "Enter a quantity";
     else if (product.qty_decimals === 0 && qtyM % 1000 !== 0) error = `Whole ${unit.name} only`;
     else if (baseM === null) error = "Quantity does not convert to whole units";
-    else if (gst && product.gst_pending) error = "No GST rate yet. Set it in Products & stock";
+    else if (gst && product.gst_pending) error = "No GST rate yet. Set it in Products";
     else if (rate === null) error = "Enter a valid rate";
-    else if (rate === 0 && (rule?.price ?? 0) === 0) error = "No selling rate yet. Type the rate";
+    else if (rate === 0 && (rule?.price ?? 0) === 0) error = "No selling price yet. Type the rate";
     else if (disc === null) error = "Enter a valid discount";
     else if (disc > lineGross(qtyM, rate)) error = "Discount is more than the amount";
     return { r, product, unit, qtyM: qtyM ?? 0, rate: rate ?? 0, disc: disc ?? 0, baseM: baseM ?? 0, manual, source: (manual ? "manual" : rule?.source ?? "list") as PriceSource, rulePrice: rule?.price ?? 0, error };

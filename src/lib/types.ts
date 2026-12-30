@@ -8,6 +8,7 @@ export interface Settings {
   business_name: string; legal_name: string | null; phone: string | null; email: string | null; address: string | null; city: string | null; pincode: string | null;
   state_code: string | null; gst_registered: number; gstin: string | null; default_tax_rate_bp: number; prices_include_tax: number; round_off_total: number;
   invoice_prefix: string; invoice_terms: string | null; bank_details: string | null; receipt_footer: string | null; setup_complete: number;
+  /** 1 = the shop keeps stock counts and expiry dates. 0 hides them everywhere; what is recorded stays. */ track_stock: number;
 }
 export interface Tier { min_qty_m: number; price: number }
 export interface Unit {

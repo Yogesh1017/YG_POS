@@ -88,7 +88,7 @@ function UsersTab() {
       </Card>
       <Card className="p-5">
         <h2 className="text-sm font-semibold">Add a user</h2>
-        <p className="mt-1 mb-4 text-sm text-muted"><b>Cashiers</b> make invoices at list, quantity and customer prices, see invoices, add customers and record payments. <b>Managers</b> can also change rates, approve exceptions, manage products, stock, purchases, suppliers and expenses, cancel invoices, take returns and see reports. Only the <b>owner</b> changes business settings, users and restores backups.</p>
+        <p className="mt-1 mb-4 text-sm text-muted"><b>Cashiers</b> make invoices at list, quantity and customer prices, see invoices, add customers and record payments. <b>Managers</b> can also change rates, approve exceptions, manage products, purchases, suppliers and expenses, cancel invoices, take returns and see reports. Only the <b>owner</b> changes business settings, users and restores backups.</p>
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto] sm:items-end">
           <Field label="Name">{(p) => <Input {...p} value={v.display_name} onChange={(e) => setV({ ...v, display_name: e.target.value })} />}</Field>
           <Field label="Username">{(p) => <Input {...p} autoCapitalize="none" autoComplete="off" value={v.username} onChange={(e) => setV({ ...v, username: e.target.value })} />}</Field>
@@ -146,7 +146,7 @@ function PrintingTab() {
 }
 
 function BackupTab() {
-  const { isOwner } = useShop();
+  const { isOwner, stock } = useShop();
   const { refresh } = useSession();
   const q = useApi<BackupStatus>("backup.status");
   const [busy, setBusy] = useState(false);
@@ -229,7 +229,7 @@ function BackupTab() {
             <dt className="text-muted">Last invoice</dt><dd className="num font-medium">{checked.last_invoice ?? "none"}</dd>
             <dt className="text-muted">Invoices</dt><dd className="num">{checked.invoices}</dd>
             <dt className="text-muted">Customers owe</dt><dd className="num">{formatINR(checked.customer_dues ?? 0)}</dd>
-            <dt className="text-muted">Stock value</dt><dd className="num">{formatINR(checked.stock_value ?? 0)}</dd>
+            {stock && <><dt className="text-muted">Stock value</dt><dd className="num">{formatINR(checked.stock_value ?? 0)}</dd></>}
             <dt className="text-muted">File</dt><dd className="num break-all text-xs text-muted">{checked.file}</dd>
           </dl>
         </Dialog>

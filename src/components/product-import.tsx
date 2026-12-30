@@ -58,7 +58,7 @@ export function ProductImportDialog({ onClose, onSaved }: { onClose: () => void;
 
   const ready = (list ?? []).filter((l) => l.status === "ok"), chosen = ready.filter((l) => !skip.has(l.row));
   const count = (s: Result["status"]) => (list ?? []).filter((l) => l.status === s).length;
-  const incomplete = chosen.filter((l) => l.warnings.some((w) => w.startsWith("No "))).length;
+  const missing = (w: string) => chosen.filter((l) => l.warnings.includes(w)).length, noPrice = missing("No selling price yet"), noGst = missing("No GST rate yet");
   const save = async () => {
     setBusy(true); setError("");
     try {
@@ -79,7 +79,7 @@ export function ProductImportDialog({ onClose, onSaved }: { onClose: () => void;
       <div className="space-y-4 text-sm">
         {!list && <>
           <p>Choose an Excel sheet (.xlsx) or CSV with one product per row. You see the whole list before anything is saved.</p>
-          <p className="text-muted">Headings it reads: {TEMPLATE_HEADINGS.join(", ")}. Only the product name is a must. Stock and cost are never taken from the sheet.</p>
+          <p className="text-muted">Headings it reads: {TEMPLATE_HEADINGS.join(", ")}. Only the product name is a must; leave anything else empty.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => picker.current?.click()}><FileSpreadsheet className="size-4" /> Choose file</Button>
             <Button onClick={() => downloadCsv("product-list.csv", [TEMPLATE_HEADINGS])}>Get an empty sheet</Button>
@@ -87,7 +87,8 @@ export function ProductImportDialog({ onClose, onSaved }: { onClose: () => void;
         </>}
         {list && <>
           <p><b className="break-all">{fileName}</b>: {ready.length} ready to add{count("duplicate") > 0 && <>, {count("duplicate")} duplicate{count("duplicate") > 1 && "s"} skipped</>}{count("error") > 0 && <>, <span className="text-danger">{count("error")} to correct in the sheet</span></>}.</p>
-          {incomplete > 0 && <p className="rounded-md bg-warn-soft px-3 py-2 text-warn">{incomplete} of these have no selling rate or GST rate yet. You can add them now, but they cannot be billed until you fill that in.</p>}
+          {noPrice > 0 && <p className="rounded-md bg-surface-2 px-3 py-2">{noPrice} of these {noPrice === 1 ? "has" : "have"} no selling price yet. You can add {noPrice === 1 ? "it" : "them"} now. Until the price is filled in, billing asks for it.</p>}
+          {noGst > 0 && <p className="rounded-md bg-warn-soft px-3 py-2 text-warn">{noGst} of these {noGst === 1 ? "has" : "have"} no GST rate yet, and cannot be billed until it is filled in.</p>}
           {gst && <Checkbox label="Selling prices in this sheet include GST" checked={includesTax} onChange={(e) => setIncludesTax(e.target.checked)} />}
           {ignored.length > 0 && <p className="text-xs text-muted">Not used from the sheet: {ignored.join(", ")}.</p>}
           <div className="overflow-x-auto rounded-lg border border-border">
@@ -102,7 +103,7 @@ export function ProductImportDialog({ onClose, onSaved }: { onClose: () => void;
                     </td>
                     <td className={`${td} min-w-40`}><div className="font-medium">{l.label}</div><div className="num text-xs text-muted">{[l.product?.flavour, l.product?.hsn_code && `HSN ${l.product.hsn_code}`].filter(Boolean).join(" · ")}</div></td>
                     <td className={`${td} num text-right`}>{l.product?.mrp ? formatINR(l.product.mrp) : ""}</td>
-                    <td className={`${td} num whitespace-nowrap text-xs`}>{l.product && rates(l.product).map((u) => <div key={u.name}>{u.name}{u.factor_m !== 1000 && ` = ${formatQtyM(u.factor_m)}`} · {u.sale_price > 0 ? formatINR(u.sale_price) : <span className="text-warn">no rate</span>}</div>)}</td>
+                    <td className={`${td} num whitespace-nowrap text-xs`}>{l.product && rates(l.product).map((u) => <div key={u.name}>{u.name}{u.factor_m !== 1000 && ` = ${formatQtyM(u.factor_m)}`} · {u.sale_price > 0 ? formatINR(u.sale_price) : <span className="text-muted">no price yet</span>}</div>)}</td>
                     {gst && <td className={`${td} num text-right`}>{l.product && (l.product.gst_pending ? <span className="text-warn">not set</span> : `${l.product.tax_rate_bp / 100}%`)}</td>}
                     <td className={`${td} min-w-40`}>
                       {l.status === "ok" ? l.warnings.length === 0 ? <Badge tone="success">Ready</Badge> : <span className="text-xs text-warn">{l.warnings.join(". ")}</span>

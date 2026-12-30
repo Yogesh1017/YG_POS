@@ -22,7 +22,7 @@ function Stat({ label, value, hint, tone, href }: { label: string; value: string
 const shortDay = (ymd: string) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short" }); };
 
 export default function DashboardPage() {
-  const { canManage } = useShop();
+  const { canManage, stock } = useShop();
   const q = useApi<any>("reports.dashboard");
   const d = q.data;
   const trend: { day: string; total: number; count: number }[] = [];
@@ -43,7 +43,8 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Today's sales" value={formatINR(d.today.sales.billed)} hint={`${d.today.sales.count} invoice${d.today.sales.count === 1 ? "" : "s"} · ${d.today.units_sold_lines} lines`} href="/sales/" />
             <Stat label="This month's sales" value={formatINR(d.month.sales.billed)} hint={`${d.month.sales.count} invoices`} />
-            {canManage ? <Stat label="Gross profit this month" value={formatINR(d.month.gross_profit)} hint={`Net after wastage and expenses: ${formatINR(d.month.net_profit)}`} tone={d.month.net_profit < 0 ? "danger" : undefined} href="/reports/" />
+            {/* With no costs entered, sales would read as profit. */}
+            {canManage && (stock || d.month.sales.cost > 0) ? <Stat label="Gross profit this month" value={formatINR(d.month.gross_profit)} hint={`Net after ${stock ? "wastage and " : ""}expenses: ${formatINR(d.month.net_profit)}`} tone={d.month.net_profit < 0 ? "danger" : undefined} href="/reports/" />
               : <Stat label="Sold on credit today" value={formatINR(d.today.sales.credit_given)} />}
             <Stat label="Customers owe" value={formatINR(d.today.customer_dues)} tone={d.today.customer_dues > 0 ? "warn" : undefined} href="/customers/" />
           </div>
@@ -51,8 +52,10 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label="Purchases this month" value={formatINR(d.month.purchases.total)} hint={`${d.month.purchases.count} bills`} href="/purchases/" />
               <Stat label="We owe suppliers" value={formatINR(d.today.supplier_dues)} tone={d.today.supplier_dues > 0 ? "warn" : undefined} href="/suppliers/" />
+              {stock ? <>
               <Stat label="Stock value at cost" value={formatINR(d.stock_value)} href="/products/?tab=stock" />
               <Stat label="Wastage this month" value={formatINR(d.month.wastage)} hint={d.expired_count ? `${d.expired_count} product(s) have expired stock to write off` : "Damaged, melted, expired"} tone={d.expired_count ? "danger" : undefined} href="/products/?tab=stock" />
+              </> : <Stat label="Expenses this month" value={formatINR(d.month.expenses)} href="/expenses/" />}
             </div>
           )}
           <Card className="p-4">
@@ -70,7 +73,7 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </div>
           </Card>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={stock ? "grid gap-4 lg:grid-cols-2" : ""}>
             <Card className="p-4">
               <h2 className="mb-3 text-sm font-semibold">Best sellers this month</h2>
               {d.top_products.length === 0 ? <p className="text-sm text-muted">No sales yet this month.</p> : (
@@ -79,7 +82,7 @@ export default function DashboardPage() {
                 ))}</ol>
               )}
             </Card>
-            <Card className="p-4">
+            {stock && <Card className="p-4">
               <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Low stock ({d.low_stock_count})</h2>{canManage && <Link href="/products/?tab=stock" className="text-xs font-medium text-primary hover:underline">Open stock</Link>}</div>
               {d.low_stock.length === 0 ? <p className="text-sm text-muted">Nothing is running low.</p> : (
                 <ul className="space-y-2 text-sm">{d.low_stock.map((p: any) => {
@@ -87,7 +90,7 @@ export default function DashboardPage() {
                   return <li key={p.id} className="flex justify-between gap-3"><span className="truncate">{p.name}</span><Badge tone={left <= 0 ? "danger" : "warn"}>{left <= 0 ? "Out of stock" : `${formatQtyM(left)} ${p.base_unit} left`}</Badge></li>;
                 })}</ul>
               )}
-            </Card>
+            </Card>}
           </div>
         </div>
       )}

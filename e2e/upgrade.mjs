@@ -12,7 +12,8 @@ const [oldApp, newApp] = process.argv.slice(2).map((p) => path.resolve(p));
 const installed = oldApp.endsWith(".exe");
 const work = mkdtempSync(path.join(tmpdir(), "ygpos-upgrade-"));
 // The installed app uses its normal folder, as on a shop's computer. This runs on a throw-away machine only.
-const dataDir = installed ? path.join(process.env.APPDATA, "YG POS", "data") : path.join(work, "data");
+// It is named after the package, not after the product.
+const dataDir = installed ? path.join(process.env.APPDATA, "yg-pos", "data") : path.join(work, "data");
 if (installed && (!process.env.CI || existsSync(dataDir))) throw new Error("This test installs YG POS and writes to its data folder. It only runs on a clean CI machine.");
 const programDir = path.join(work, "app"), dbFile = path.join(dataDir, "ygpos.db"), backups = path.join(dataDir, "backups");
 const detailsFile = path.join(work, "details.json");
@@ -38,6 +39,8 @@ async function start(which, env = {}) {
   page = await app.firstWindow();
   page.setDefaultTimeout(20000);
   await page.waitForURL(/login|setup/);
+  const folder = path.join(await app.evaluate(({ app: a }) => a.getPath("userData")), "data");
+  expect(folder.toLowerCase() === dataDir.toLowerCase(), `the app keeps its data in ${folder}, not in ${dataDir}`);
 }
 async function stop() {
   if (server) { const s = server; server = null; s.removeAllListeners("exit"); await new Promise((r) => { s.on("exit", r); s.kill("SIGTERM"); }); }

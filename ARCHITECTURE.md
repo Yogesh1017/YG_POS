@@ -13,7 +13,7 @@
 │  Main process                                                  │
 │   ├─ request handler  desktop/server.ts  (files + API)         │
 │   ├─ core             desktop/core/      (all business rules)  │
-│   │     └─ SQLite     %APPDATA%\YG POS\data\ygpos.db           │
+│   │     └─ SQLite     %APPDATA%\yg-pos\data\ygpos.db           │
 │   ├─ printing, PDF, folder choosers   desktop/main.ts          │
 │   └─ backup schedule                                           │
 └────────────────────────────────────────────────────────────────┘
@@ -111,6 +111,9 @@ repeated submit (same `client_ref`) returns the first result instead of creating
 **Invoice numbers** are sequential within a financial year, unique and never reused. A cancelled
 invoice keeps its number. The invoice register report lists every number and flags any that are
 missing — which can only follow restoring an older backup.
+
+**Stock counts are off.** `settings.track_stock` is 0 in a new or updated shop: the screens hide stock and expiry dates and
+the core does not ask for them. Movements are still written, so setting it to 1 brings everything back with nothing lost.
 
 **Selling beyond recorded stock.** Billing never stops or warns about stock. The excess is recorded as a shortfall on the
 product rather than driving a batch negative. The next stock-in settles the shortfall first.
