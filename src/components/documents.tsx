@@ -181,7 +181,7 @@ function neededHeight(el: HTMLElement): number {
   try { return (copy.getBoundingClientRect().height * PAGE_WIDTH_MM) / host.getBoundingClientRect().width; } finally { host.remove(); }
 }
 
-/** Two half-page bills on one sheet, with a line to cut along. They may be any two bills. */
+/** Two half-page bills on one sheet, with a line to cut along. */
 export function TwoOnAPage({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
   return <>{top}<div style={{ height: `${CUT_MM}mm`, display: "flex", alignItems: "center" }} data-cut><div style={{ flex: 1, borderTop: "0.6pt dashed #999" }} /></div>{bottom}</>;
 }

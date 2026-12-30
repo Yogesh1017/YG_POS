@@ -612,7 +612,6 @@ await step("half a page: a bill prints twice on one sheet up to the last product
     await dialog().getByRole("button", { name: "Print A4" }).click();
     prints += 1;
     await page.waitForFunction((n) => window.__prints === n, prints);
-    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true, ...(shots && name ? { path: path.join(shots, `${name}.pdf`) } : {}) })).toString("latin1");
     await page.setViewportSize({ width: 741, height: 1000 });          // 196 mm: the printable width of the page
     await page.emulateMedia({ media: "print" });
     const r = await page.evaluate(() => {
@@ -623,6 +622,7 @@ await step("half a page: a bill prints twice on one sheet up to the last product
     });
     await page.emulateMedia({ media: null });
     await page.setViewportSize({ width: 1440, height: 860 });
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true, ...(shots && name ? { path: path.join(shots, `${name}.pdf`) } : {}) })).toString("latin1");   // last: it ends the print job
     await page.evaluate(() => { window.__holdPrint = false; window.dispatchEvent(new Event("afterprint")); });
     await dialog().getByLabel("Close").click();
     r.pages = (pdf.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
