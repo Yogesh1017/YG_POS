@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { ANYONE, OWNER, audit, define, hashPassword, verifyPassword, zPassword, type User } from "./core";
+import { ANYONE, OWNER, audit, define, hashPassword, verifyPassword, zPassword, type Core, type User } from "./core";
 import { AppError, isValidGstin, zBool, zBoolD, zId, zOptText, zState, zText } from "./util";
 
 const zUsername = z.string().trim().min(3, "Use at least 3 characters").max(30).regex(/^[a-zA-Z0-9._-]+$/, "Letters, digits, dot, dash and underscore only");
@@ -37,6 +37,28 @@ define("app.status", "public", z.object({}), (ctx) => {
 });
 
 // First run only: creates the owner account and the business profile.
+/**
+ * Puts the details that came with the shop's installer into settings that are still empty. Runs once per
+ * database. What the shop has typed is never replaced, and GST registration, GSTIN and numbering of a
+ * shop already set up are left alone.
+ */
+export function fillShopDetails(core: Core): void {
+  const d = core.opts.shopDetails, db = core.db;
+  if (!d || !db.get<{ n: number }>("select setup_complete as n from settings where id = 1")?.n || db.get("select 1 from config where key = 'shop_details_filled'")) return;
+  db.tx(() => {
+    const filled: string[] = [];
+    for (const c of ["phone", "address", "city", "pincode", "invoice_terms"] as const)
+      if (d[c] && db.run(`update settings set ${c} = ? where id = 1 and coalesce(trim(${c}), '') = ''`, d[c]).changes) filled.push(c);
+    for (const key of ["bill_tagline", "bill_address"] as const)
+      if (d[key] && db.run("insert into config (key, value) values (?, ?) on conflict (key) do update set value = excluded.value where trim(config.value) = ''", key, d[key]).changes) filled.push(key);
+    db.run("insert into config (key, value) values ('shop_details_filled', '1')");
+    db.run("insert into audit_log (user_id, action, entity, entity_id, details, created_at) values (null, 'settings.filled', 'settings', 1, ?, ?)", JSON.stringify(filled), core.clock().toISOString());
+  });
+}
+/** For the first-run form only: once a shop is set up its details need a sign-in. */
+define("setup.defaults", "public", z.object({}), (ctx) =>
+  ctx.db.get<{ n: number }>("select setup_complete as n from settings where id = 1")!.n ? null : ctx.core.opts.shopDetails ?? null);
+
 define("setup.create", "public", z.object({ username: zUsername, display_name: zText(80).min(1), password: zPassword, business: zBusiness }), (ctx, a) => {
   const s = ctx.db.get<{ setup_complete: number }>("select setup_complete from settings where id = 1")!;
   if (s.setup_complete) throw new AppError("This computer is already set up. Sign in instead.", "conflict");
@@ -47,6 +69,7 @@ define("setup.create", "public", z.object({ username: zUsername, display_name: z
     ...BUSINESS_COLS.map((c) => a.business[c]), hashPassword(key));
   const user: User = { id, username: a.username, display_name: a.display_name, role: "owner" };
   audit({ ...ctx, user }, "setup.create", "user", id);
+  fillShopDetails(ctx.core);
   return { token: ctx.core.startSession(id), user, recovery_key: key };
 });
 

@@ -79,11 +79,10 @@ describe("bill totals", () => {
     expect(t.roundOff).toBe(0);
   });
   const inclusive = (rows: number[][], taxRateBp = 500) => rows.map(([q, r]) => ({ qtyMilli: q * 1000, unitPricePaise: Math.round(r * 100), discountPaise: 0, taxRateBp, priceIncludesTax: true }));
-  it("real-looking bills: GST is worked out on the value of the bill, and both halves are the same", () => {
-    const rows = [[4, 192], [2, 160], [2, 416], [4, 384], [1, 192], [1, 192], [1, 192], [2, 288], [2, 160], [1, 384], [1, 300], [1, 256], [1, 256], [3, 393.6], [3, 192], [2, 400], [2, 105], [4, 144], [2, 128], [1, 224], [1, 240], [1, 192], [1, 176], [3, 280]];
-    expect(computeSale(inclusive(rows), { interstate: false, roundOff: true })).toMatchObject({ taxable: 1085220, cgst: 27130, sgst: 27130, roundOff: 20, grand: 1139500 });
-    // 4,672.00 with 5% inside: 4,449.52 + 111.24 + 111.24
-    expect(computeSale(inclusive([[4, 192], [2, 160], [2, 416], [4, 384], [1, 192], [1, 192], [2, 288], [1, 256]]), { interstate: false, roundOff: true })).toMatchObject({ taxable: 444952, cgst: 11124, sgst: 11124, roundOff: 0, grand: 467200 });
+  it("long and short bills: GST is worked out on the value of the bill, and both halves are the same", () => {
+    const rows = [[1, 40], [3, 60], [5, 75], [2, 80], [4, 120], [1, 82.5], [3, 150], [5, 200], [2, 40], [4, 60], [1, 75], [3, 80], [5, 120], [2, 82.5], [4, 150], [1, 200], [3, 40], [5, 60], [2, 75], [4, 80], [1, 120], [3, 82.5], [5, 150], [2, 200]];
+    expect(computeSale(inclusive(rows), { interstate: false, roundOff: true })).toMatchObject({ taxable: 702380, cgst: 17560, sgst: 17560, roundOff: 0, grand: 737500 });
+    expect(computeSale(inclusive([[2, 40], [1, 60], [3, 75], [2, 80], [1, 120], [4, 82.5], [1, 150], [2, 200]]), { interstate: false, roundOff: true })).toMatchObject({ taxable: 145238, cgst: 3631, sgst: 3631, roundOff: 0, grand: 152500 });
   });
   it("one line of every value up to ₹1,200, at every GST rate: equal halves, and the parts add up to the bill", () => {
     let wrong = 0;

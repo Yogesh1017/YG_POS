@@ -362,4 +362,8 @@ alter table products add column gst_pending integer not null default 0 check (gs
   /* 4 — the MRP printed on a bill is kept with it, like the rate */ `
 alter table sale_items add column mrp integer check (mrp is null or mrp > 0);
 `,
+  /* 5 — PAN of a customer without a GSTIN; printed on the bill and kept with it */ `
+alter table customers add column pan text;
+alter table sales add column customer_pan text;
+`,
 ];

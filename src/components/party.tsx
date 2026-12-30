@@ -20,7 +20,7 @@ export function PartyDialog({ kind, party, onClose, onSaved }: { kind: Kind; par
   const c = party as Customer | null;
   const [v, setV] = useState({
     name: party?.name ?? "", contact_person: party?.contact_person ?? "", phone: party?.phone ?? "", gstin: party?.gstin ?? "", state_code: party?.state_code ?? "",
-    address: party?.address ?? "", city: c?.city ?? "", notes: party?.notes ?? "", is_active: party ? !!party.is_active : true,
+    address: party?.address ?? "", pan: c?.pan ?? "", city: c?.city ?? "", notes: party?.notes ?? "", is_active: party ? !!party.is_active : true,
     opening: party ? paiseToDecimal(party.opening_balance) : "", credit_limit: c?.credit_limit != null ? paiseToDecimal(c.credit_limit) : "",
   });
   const [error, setError] = useState("");
@@ -39,7 +39,7 @@ export function PartyDialog({ kind, party, onClose, onSaved }: { kind: Kind; par
     try {
       await api(`${kind}.save`, {
         id: party?.id ?? null, name: v.name, contact_person: v.contact_person, phone: v.phone, gstin: v.gstin, state_code: v.state_code || null, address: v.address, notes: v.notes,
-        is_active: v.is_active, opening_balance: opening, ...(isCustomer ? { city: v.city, credit_limit: limit } : {}),
+        is_active: v.is_active, opening_balance: opening, ...(isCustomer ? { pan: v.pan, city: v.city, credit_limit: limit } : {}),
       });
       toast.success("Saved");
       onSaved();
@@ -54,10 +54,11 @@ export function PartyDialog({ kind, party, onClose, onSaved }: { kind: Kind; par
         <Field label="Contact person" className="sm:col-span-3">{(p) => <Input {...p} value={v.contact_person} onChange={(e) => set("contact_person", e.target.value)} />}</Field>
         <Field label="Phone" className="sm:col-span-2">{(p) => <Input {...p} inputMode="tel" value={v.phone} onChange={(e) => set("phone", e.target.value)} />}</Field>
         {gst && <Field label="GSTIN" className="sm:col-span-2">{(p) => <GstinInput {...p} value={v.gstin} onChange={(g) => set("gstin", g)} />}</Field>}
+        {gst && isCustomer && <Field label="PAN" hint={v.gstin.length === 15 ? "Taken from the GSTIN." : "Only if they have no GSTIN."} className="sm:col-span-2">{(p) => <Input {...p} className="num uppercase" maxLength={10} autoComplete="off" disabled={v.gstin.length === 15} value={v.gstin.length === 15 ? v.gstin.slice(2, 12) : v.pan} onChange={(e) => set("pan", e.target.value.toUpperCase())} />}</Field>}
         {gst && <Field label="State" hint={isCustomer ? "Another state = IGST on their invoices." : undefined} className="sm:col-span-2">{(p) => (
           <Select {...p} value={v.state_code} onChange={(e) => set("state_code", e.target.value)}><option value="">Same as ours</option>{GST_STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</Select>
         )}</Field>}
-        <Field label="Address" className={isCustomer ? "sm:col-span-4" : "sm:col-span-6"}>{(p) => <Input {...p} value={v.address} onChange={(e) => set("address", e.target.value)} />}</Field>
+        <Field label="Address" className={isCustomer ? gst ? "sm:col-span-2" : "sm:col-span-4" : "sm:col-span-6"}>{(p) => <Input {...p} value={v.address} onChange={(e) => set("address", e.target.value)} />}</Field>
         {isCustomer && <Field label="City / area" className="sm:col-span-2">{(p) => <Input {...p} value={v.city} onChange={(e) => set("city", e.target.value)} />}</Field>}
         {canManage && <>
           <Field label={isCustomer ? "Opening balance they owe (₹)" : "Opening balance we owe (₹)"} hint="Amount outstanding before you started using this app." className="sm:col-span-3">{(p) => <Input {...p} className="num" inputMode="decimal" placeholder="0.00" value={v.opening} onChange={(e) => set("opening", e.target.value)} />}</Field>

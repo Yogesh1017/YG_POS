@@ -1,4 +1,5 @@
 // Turns the rows of a product sheet into products ready to be checked and saved by the core.
+import { ICE_CREAM_HSN } from "./gst";
 import { parseQty, parseRupees } from "./money";
 
 const COLUMNS = {
@@ -73,7 +74,7 @@ export function readProducts(rows: string[][], opts: { gst: boolean; includesTax
     lines.push({
       row: i + 1, label: [get("brand"), name, get("pack_size")].filter(Boolean).join(" ") || "(no name)", error: errors.length ? errors.join(". ") : null,
       product: errors.length ? null : {
-        name, brand: get("brand"), category: get("category"), flavour: get("flavour"), pack_size: get("pack_size"), sku: get("sku"), barcode: get("barcode"), hsn_code: hsn,
+        name, brand: get("brand"), category: get("category"), flavour: get("flavour"), pack_size: get("pack_size"), sku: get("sku"), barcode: get("barcode"), hsn_code: hsn || ICE_CREAM_HSN,
         tax_rate_bp: gst ?? 0, gst_pending: opts.gst && gst === null, mrp: mrp || null, price_includes_tax: opts.includesTax, base_unit: get("unit") || "pcs", qty_decimals: 0,
         // The list carries no stock, so there is no expiry date to follow yet.
         track_expiry: false, low_stock_m: 0, description: "", is_active: true, base_price: price, units, default_sale_unit: null, default_purchase_unit: null,

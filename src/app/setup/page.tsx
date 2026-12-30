@@ -3,14 +3,24 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { BusinessFields, businessDefaults, businessPayload, useBusinessForm } from "@/components/business-form";
 import { Button, Field, Input, Spinner } from "@/components/ui";
-import { api, errorText } from "@/lib/api";
+import { api, errorText, useApi } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import type { Settings } from "@/lib/types";
 
 // First run on a new computer: create the owner's login and the business profile.
 export default function SetupPage() {
+  const { status } = useSession();
+  const details = useApi<Partial<Settings>>(status === "needs_setup" ? "setup.defaults" : null);
+  // The form keeps its own state once it is on screen, so it must not be replaced when setting up is done.
+  const [ready, setReady] = useState(false);
+  if (!ready && status === "needs_setup" && (details.data || details.error || !details.loading)) setReady(true);
+  return ready || status !== "needs_setup" ? <SetupForm details={details.data} /> : <Spinner />;
+}
+
+function SetupForm({ details }: { details: Partial<Settings> | null }) {
   const { status, signIn } = useSession();
   const router = useRouter();
-  const { v, set } = useBusinessForm(businessDefaults());
+  const { v, set } = useBusinessForm(businessDefaults(details ? { round_off_total: 1, ...details, gst_registered: details.gstin ? 1 : 0 } as Settings : null));
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

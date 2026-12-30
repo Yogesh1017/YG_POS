@@ -23,7 +23,7 @@ export interface Product {
 }
 export interface Named { id: number; name: string }
 export interface Customer {
-  id: number; name: string; contact_person: string | null; phone: string | null; gstin: string | null; state_code: string | null; address: string | null; city: string | null;
+  id: number; name: string; contact_person: string | null; phone: string | null; gstin: string | null; pan: string | null; state_code: string | null; address: string | null; city: string | null;
   notes: string | null; credit_limit: number | null; opening_balance: number; opening_due: number; balance: number; is_active: number;
 }
 export interface Supplier {
@@ -39,7 +39,7 @@ export interface Payment { id: number; kind: string; method: Method; amount: num
 export interface SaleReturn { id: number; credit_note_no: string; reason: string | null; total: number; taxable_total: number; tax_total: number; due_reduced: number; refund_paid: number; refund_method: Method | null; returned_on: string }
 export interface Sale {
   id: number; invoice_no: string; status: "completed" | "cancelled"; customer_id: number | null; customer_name: string | null; customer_phone: string | null;
-  customer_gstin: string | null; customer_address: string | null; place_of_supply: string | null; is_interstate: number;
+  customer_gstin: string | null; customer_pan: string | null; customer_address: string | null; place_of_supply: string | null; is_interstate: number;
   gross_total: number; discount_total: number; taxable_total: number; cgst_total: number; sgst_total: number; igst_total: number; tax_total: number;
   round_off: number; grand_total: number; paid_total: number; due_amount: number; returned_total: number; note: string | null; sold_on: string; sold_at: string;
   cashier: string | null; cancelled_at: string | null; cancel_reason: string | null;

@@ -57,12 +57,21 @@ export function authoriser(ctx: Ctx, approver?: { username: string; password: st
   return { id: u.id, username: u.username, display_name: u.display_name, role: u.role };
 }
 
+/** What prints at the top of the bill. Never part of this repository: a shop's installer can bring its own file. */
+export interface ShopDetails {
+  business_name?: string; phone?: string; address?: string; city?: string; pincode?: string; state_code?: string; gstin?: string; invoice_terms?: string;
+  invoice_prefix?: string; prices_include_tax?: boolean; default_tax_rate_bp?: number;
+  bill_tagline?: string; bill_address?: string;
+}
+
 export interface CoreOptions {
   dataDir: string;
   /** Injected in tests to control dates (expiry, financial year). */
   clock?: () => Date;
   /** Called before an existing database is upgraded, so a backup can be taken. */
   beforeUpgrade?: (dbFile: string, fromVersion: number) => void;
+  /** The shop's own details, when its installer carries them. They fill what is still empty, once. */
+  shopDetails?: ShopDetails;
 }
 
 export class Core {
@@ -73,7 +82,7 @@ export class Core {
   private sessions = new Map<string, { userId: number; expires: number }>();
   private failures = new Map<string, { count: number; until: number }>();
 
-  constructor(private opts: CoreOptions) {
+  constructor(readonly opts: CoreOptions) {
     this.dataDir = opts.dataDir;
     this.clock = opts.clock ?? (() => new Date());
     if (!existsSync(this.dataDir)) mkdirSync(this.dataDir, { recursive: true });

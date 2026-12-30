@@ -107,10 +107,11 @@ describe("upgrading an existing 1.1.0 database", () => {
       db.run("insert into product_units (product_id, name, factor_m, sale_price, is_base) values (?, 'pcs', 1000, 1000, 1)", id);
       const carton = db.run("insert into product_units (product_id, name, factor_m, sale_price) values (?, 'Carton', 120000, 108000)", id).id;
       addStock(shop, id, 600);
+      const columns = [["sale_items", "mrp integer"], ["customers", "pan text"], ["sales", "customer_pan text"]];
+      for (const [t, c] of columns) db.exec(`alter table ${t} add column ${c}`);                       // only so today's code can write the bill…
       const c = customer(shop);
-      db.exec("alter table sale_items add column mrp integer");       // only so today's code can write the bill…
       shop.ok(shop.cashier, "sales.create", { client_ref: ref(), customer_id: c.id, items: [line({ id }, carton, 1, 1080)], payments: [] });
-      db.exec("alter table sale_items drop column mrp");              // …the 1.1.0 file did not have it
+      for (const [t, c] of columns) db.exec(`alter table ${t} drop column ${c.split(" ")[0]}`);         // …the 1.1.0 file did not have them
       expect(shop.core.db.version).toBe(1);
       shop.core.close();
     } finally {

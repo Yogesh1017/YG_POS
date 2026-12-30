@@ -272,6 +272,21 @@ describe("what a bill keeps for printing", () => {
     expect(report.by_rate[0]).toMatchObject({ cgst: sums.c, sgst: sums.c });
     checkBooks(shop);
   });
+  it("prints the PAN: from the GSTIN, or as typed for a customer without one, and keeps it with the bill", () => {
+    const shop = newShop();
+    const p = cup(shop);
+    const bill = (customer_id: number) => shop.ok<any>(shop.cashier, "sales.create", { client_ref: ref(), customer_id, items: [line(p, p.pcs, 1, 10)], payments: [] });
+    const a = shop.ok<any>(shop.cashier, "customers.save", { name: "With GSTIN", gstin: "27AAPFU0939F1ZV", pan: "ABCDE1234F" });
+    const b = shop.ok<any>(shop.cashier, "customers.save", { name: "PAN only", pan: "abcde 1234f", address: "2 Sample Road", state_code: "29" });
+    expect([a.pan, b.pan]).toEqual(["AAPFU0939F", "ABCDE1234F"]);
+    const old = bill(b.id);
+    expect(old).toMatchObject({ customer_pan: "ABCDE1234F", customer_address: "2 Sample Road", place_of_supply: "29", customer_gstin: null });
+    expect(bill(a.id).customer_pan).toBe("AAPFU0939F");
+    shop.ok(shop.cashier, "customers.save", { ...b, contact_person: null, pan: "" });
+    expect(bill(b.id).customer_pan).toBeNull();
+    expect(shop.ok<any>(shop.owner, "sales.get", { id: old.id }).customer_pan).toBe("ABCDE1234F");
+    expect(shop.fail(shop.cashier, "customers.save", { name: "Wrong", pan: "12345" }).message).toMatch(/PAN has 5 letters/);
+  });
   it("only an owner or manager can change the wording of the bill", () => {
     const shop = newShop();
     expect(shop.fail(shop.cashier, "config.set", { key: "bill_title", value: "X" }).code).toBe("forbidden");

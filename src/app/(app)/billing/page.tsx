@@ -6,6 +6,7 @@ import { Combo, ProductCombo, productLabel } from "@/components/pickers";
 import { SalePrintButtons } from "@/components/sale-actions";
 import { GstinInput, Badge, Button, Dialog, Field, Input, Select, Spinner, cn } from "@/components/ui";
 import { ApiError, api, errorText, formatDate, newRef, today, useApi } from "@/lib/api";
+import { GST_STATES } from "@/lib/gst";
 import { formatINR, formatPaise, paiseToDecimal, parseQty, parseRupees } from "@/lib/money";
 import { resolvePrice, type PriceSource } from "@/lib/pricing";
 import { useShop } from "@/lib/session";
@@ -378,12 +379,16 @@ function QuickCustomer({ initial, onClose, onSaved }: { initial: string; onClose
   const isPhone = /^[0-9+ -]{6,}$/.test(initial);
   const [name, setName] = useState(isPhone ? "" : initial);
   const [phone, setPhone] = useState(isPhone ? initial : "");
+  const { gst } = useShop();
   const [gstin, setGstin] = useState("");
+  const [pan, setPan] = useState("");
+  const [address, setAddress] = useState("");
+  const [state, setState] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    try { await onSaved(await api<Customer>("customers.save", { name, phone, gstin })); }
+    try { await onSaved(await api<Customer>("customers.save", { name, phone, gstin, pan, address, state_code: state || null })); }
     catch (err) { toast.error(errorText(err)); }
     finally { setBusy(false); }
   };
@@ -393,7 +398,10 @@ function QuickCustomer({ initial, onClose, onSaved }: { initial: string; onClose
         <Field label="Shop / business name" className="sm:col-span-2">{(p) => <Input {...p} autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Phone">{(p) => <Input {...p} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
         <Field label="GSTIN (optional)">{(p) => <GstinInput {...p} value={gstin} onChange={setGstin} />}</Field>
-        <p className="text-xs text-muted sm:col-span-2">Address, credit limit and special prices can be added later under Customers.</p>
+        <Field label="Address" className="sm:col-span-2">{(p) => <Input {...p} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
+        {gst && <Field label="State">{(p) => <Select {...p} value={state} onChange={(e) => setState(e.target.value)}><option value="">Same as ours</option>{GST_STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</Select>}</Field>}
+        {gst && gstin.length !== 15 && <Field label="PAN (optional)">{(p) => <Input {...p} className="num uppercase" maxLength={10} autoComplete="off" value={pan} onChange={(e) => setPan(e.target.value.toUpperCase())} />}</Field>}
+        <p className="text-xs text-muted sm:col-span-2">Credit limit and special prices can be added later under Customers.</p>
         <div className="flex justify-end gap-2 sm:col-span-2"><Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Save and select</Button></div>
       </form>
     </Dialog>

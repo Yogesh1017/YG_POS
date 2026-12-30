@@ -4,6 +4,9 @@
 
 ### Added
 - **Add from Excel** (Products): add many products at once from an .xlsx or CSV sheet with Brand, Product name, Pack size, HSN code, MRP, Selling price and GST %. The list is checked and shown before anything is saved; duplicates are skipped. Stock and cost are never taken from the sheet.
+- A new product starts with the HSN code of ice cream (21050000), in the form and in a sheet without codes. It can be changed.
+- **PAN** of a customer without a GSTIN, printed on the bill. Address, state and PAN can be entered when a customer is added while billing.
+- An installer made for one shop can carry that shop's details (`shop-details.json`). They fill the first-run form, or settings that are still empty; nothing already typed is replaced.
 - **MRP** on every product, separate from the selling price, with a note when the selling price is above it.
 - A product can be added before its selling price or GST rate is known. It cannot be billed until they are set.
 

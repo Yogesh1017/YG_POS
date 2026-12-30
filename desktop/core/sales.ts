@@ -8,7 +8,7 @@ import { AppError, divRound, fyOf, zDate, zId, zMethod, zMoney, zOptText, zQtyM,
 
 interface Settings { gst_registered: number; state_code: string | null; round_off_total: number; invoice_prefix: string }
 interface Unit { id: number; product_id: number; name: string; factor_m: number; sale_price: number; is_active: number }
-interface Customer { id: number; name: string; phone: string | null; gstin: string | null; address: string | null; city: string | null; state_code: string | null; credit_limit: number | null; balance: number; is_active: number }
+interface Customer { id: number; name: string; phone: string | null; gstin: string | null; pan: string | null; address: string | null; city: string | null; state_code: string | null; credit_limit: number | null; balance: number; is_active: number }
 interface SaleRow { id: number; invoice_no: string; status: string; customer_id: number | null; grand_total: number; paid_total: number; due_amount: number; sold_on: string }
 
 export function nextDocNo(ctx: Ctx, series: "invoice" | "credit_note", fy: string): number {
@@ -124,11 +124,11 @@ define("sales.create", ANYONE, zSale, (ctx, a) => {
   const fy = fyOf(soldOn);
   const seq = nextDocNo(ctx, "invoice", fy);
   const invoiceNo = [settings.invoice_prefix, fy, seq].filter(Boolean).join("/");
-  const saleId = ctx.db.run(`insert into sales (client_ref, invoice_no, fy, seq, customer_id, customer_name, customer_phone, customer_gstin, customer_address,
+  const saleId = ctx.db.run(`insert into sales (client_ref, invoice_no, fy, seq, customer_id, customer_name, customer_phone, customer_gstin, customer_pan, customer_address,
       place_of_supply, is_interstate, gross_total, discount_total, taxable_total, cgst_total, sgst_total, igst_total, tax_total, round_off, grand_total,
       paid_total, due_amount, note, sold_on, sold_at, created_by)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    a.client_ref, invoiceNo, fy, seq, customer?.id ?? null, customer?.name ?? a.cash_customer_name, customer?.phone ?? a.cash_customer_phone, customer?.gstin ?? null,
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    a.client_ref, invoiceNo, fy, seq, customer?.id ?? null, customer?.name ?? a.cash_customer_name, customer?.phone ?? a.cash_customer_phone, customer?.gstin ?? null, customer?.gstin?.slice(2, 12) ?? customer?.pan ?? null,
     customer ? [customer.address, customer.city].filter(Boolean).join(", ") || null : null,
     customer?.state_code ?? settings.state_code, interstate ? 1 : 0, totals.gross, totals.discount, totals.taxable, totals.cgst, totals.sgst, totals.igst, totals.tax,
     totals.roundOff, totals.grand, paid, due, a.note, soldOn, ctx.now.toISOString(), ctx.user.id).id;

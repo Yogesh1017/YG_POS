@@ -4,7 +4,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from "electron";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { backupNow, createCore, type Core } from "./core";
+import { backupNow, createCore, readShopDetails, type Core } from "./core";
 import { createHandler } from "./server";
 
 const ORIGIN = "app://ygpos";
@@ -101,7 +101,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   void app.whenReady().then(() => {
     try {
-      core = createCore({ dataDir: dataDir() });
+      core = createCore({ dataDir: dataDir(), shopDetails: readShopDetails(process.env.YGPOS_SHOP_DETAILS ?? path.join(process.resourcesPath, "shop-details.json")) });
     } catch (e) {
       dialog.showErrorBox("YG POS cannot open its data", `${e instanceof Error ? e.message : e}\n\nData folder: ${dataDir()}\nBackups are in the "backups" folder inside it. Do not delete anything; contact whoever supports this software.`);
       app.exit(1);

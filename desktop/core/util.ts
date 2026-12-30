@@ -38,6 +38,9 @@ export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const zGstin = z.string().nullish()
   .transform((v) => (v ? v.toUpperCase().replace(/[^0-9A-Z]/g, "") || null : null))
   .refine((v) => v === null || isValidGstin(v), "This GSTIN is not valid — check each character");
+export const zPan = z.string().nullish()
+  .transform((v) => (v ? v.toUpperCase().replace(/[^0-9A-Z]/g, "") || null : null))
+  .refine((v) => v === null || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v), "A PAN has 5 letters, 4 digits and a letter");
 export const zState = z.string().regex(/^\d{2}$/).nullish().transform((v) => (v ? v : null));
 /** Boolean with a default, stored as 0/1. */
 export const zBoolD = (def: boolean) => zFlag.default(def).transform((b) => (b ? 1 : 0));

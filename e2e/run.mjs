@@ -141,6 +141,7 @@ await step("products: brand, then a product packed 10 pcs to a box and 12 boxes 
   await L("Product name", d).fill("Vanilla Cup");
   await L("Brand", d).selectOption({ label: "Frosty" });
   await L("Pack size", d).fill("100 ml");
+  eq(await L("HSN code", d).inputValue(), "21050000", "a new product starts with the HSN code of ice cream");
   await L("HSN code", d).fill("2105");
   await L("GST %", d).fill("18");
   await L("Selling price for 1 pcs (₹)", d).fill("10");
@@ -263,7 +264,7 @@ await step("invoice printing: A4 tax invoice and thermal receipt carry the right
   await page.waitForFunction(() => window.__prints === 1);
   await page.emulateMedia({ media: "print" });
   const a4 = await page.locator("#print-root").innerText();
-  for (const t of ["CASH BILL", "Original", "STATE: Maharashtra, CODE: 27", "Gupta Ice Cream Agency", "27AAPFU0939F1ZV", firstInvoice, "Sharma Kirana", "Frosty Vanilla Cup 100 ml", "2 Carton", "2105", "GST: 388.80", "CGST Tax @ 9%: 194.40", "SGST Tax @ 9%: 194.40", "RoundOff: 0.20", "2,549.00", "Rupees Two Thousand Five Hundred and Forty Nine Only", "Authorised Signatory"]) expect(a4.includes(t), `A4 invoice should contain "${t}"`);
+  for (const t of ["CASH BILL", "Original", "STATE: Maharashtra, CODE: 27", "Gupta Ice Cream Agency", "27AAPFU0939F1ZV", firstInvoice, "Sharma Kirana", "Frosty Vanilla Cup 100 ml", "2 Carton", "2105", "GST: 388.80", /CGST Tax @\s+9%: 194\.40/, /SGST Tax @\s+9%: 194\.40/, "RoundOff: 0.20", "2,549.00", "Rupees Two Thousand Five Hundred and Forty Nine Only", "Authorised Signatory"]) expect(t instanceof RegExp ? t.test(a4) : a4.includes(t), `A4 invoice should contain "${t}"`);
   // the ruled columns run down to the totals, and a short bill stays on one page
   const ruled = await page.evaluate(() => { const doc = document.querySelector("#print-root [data-doc]"), box = [...doc.querySelectorAll("div")].find((d) => d.style.position === "relative"); return { box: box.getBoundingClientRect().height, rule: box.firstElementChild.getBoundingClientRect().height, page: doc.getBoundingClientRect().height }; });
   expect(ruled.rule > 150 && Math.abs(ruled.box - ruled.rule) < 4, `columns ruled to the bottom (${JSON.stringify(ruled)})`);

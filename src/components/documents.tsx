@@ -88,10 +88,9 @@ export function InvoiceA4({ sale, settings: s, wording = {}, copy, half }: BillP
   const amount = amounts.reduce((a, b) => a + b, 0), added = sale.grand_total - sale.round_off - amount;
   const qty = sale.items.reduce((a, l) => a + l.qty_m, 0);
   const body = (i: number, align: "left" | "right" | "center" = "right") => ({ padding: align === "left" ? "0 0.7mm" : "0 1.1mm", textAlign: align, verticalAlign: "top", overflowWrap: "anywhere", paddingTop: i === 0 ? "1.8mm" : 0 }) as const;
-  const detail = (width: string) => function Detail(label: string, value: string) { return <tr><td style={{ width, padding: 0, whiteSpace: "nowrap", verticalAlign: "top" }}>{label}</td><td style={{ width: "5mm", padding: 0, verticalAlign: "top" }}>:</td><td style={{ padding: 0 }}>{value}</td></tr>; };
-  const party = detail("18mm"), wide = detail("29mm");
   const table = { width: "100%", borderCollapse: "collapse" } as const;
-  const third = { padding: 0, verticalAlign: "top" } as const;
+  const third = { padding: 0, verticalAlign: "top" } as const, field = { ...third, whiteSpace: "nowrap" } as const;
+  const part = { display: "inline-block", minWidth: "24.8%", paddingRight: "3mm", boxSizing: "border-box" } as const;
   return (
     <div style={half ? { ...bill, display: "flex", flexDirection: "column", minHeight: `${HALF_MM}mm`, breakInside: "avoid" } : bill} data-doc="invoice-a4">
       <table style={{ ...table, ...bold, fontSize: "9.3pt" }}><tbody><tr>
@@ -107,19 +106,18 @@ export function InvoiceA4({ sale, settings: s, wording = {}, copy, half }: BillP
       <table style={{ ...table, ...bold, fontSize: "9.5pt", margin: "0.6mm 0 2mm" }}><tbody><tr>
         <td style={{ ...third, width: "25%" }} />
         <td style={{ ...third, textAlign: "center" }}>{wording.bill_title || "CASH BILL"}{sale.status === "cancelled" && " (CANCELLED)"}</td>
-        <td style={{ ...third, width: "25%", textAlign: "right", paddingRight: "4mm" }}>{copy}</td>
+        <td style={{ ...third, width: "25%", textAlign: "right", paddingRight: "2mm" }}>{copy}</td>
       </tr></tbody></table>
-      <table style={{ ...table, fontSize: "9.8pt", marginBottom: "1mm" }}><tbody><tr>
-        <td style={{ ...third, width: "33%" }}><table style={table}><tbody>
-          {party("Bill No.", sale.invoice_no)}{party("Party", sale.customer_name ?? "Cash")}{party("Address", sale.customer_address ?? "")}{party("State", placeOfSupply)}
-        </tbody></table></td>
-        <td style={{ ...third, width: "28%" }}>
-          <div>Dated: {dmy(sale.sold_on)}</div><div>&nbsp;</div><div>&nbsp;</div><div style={{ paddingLeft: "23mm" }}>State Code: {sale.place_of_supply ?? ""}</div>
-        </td>
-        <td style={third}><table style={table}><tbody>
-          {wide("GSTIN", sale.customer_gstin ?? "")}{wide("Aadhar", "")}{wide("PAN", sale.customer_gstin?.slice(2, 12) ?? "")}{wide("Place of Supply", placeOfSupply)}
-        </tbody></table></td>
-      </tr></tbody></table>
+      {/* Party and address run on under the date, where the paper bill is empty. */}
+      <table style={{ ...table, tableLayout: "fixed", fontSize: "9.8pt", marginBottom: "1mm" }}>
+        <colgroup>{["10.8%", "3%", "18%", "31.4%", "15.6%", "3.1%", "18.1%"].map((width, i) => <col key={i} style={{ width }} />)}</colgroup>
+        <tbody>
+          <tr><td style={field}>Bill No.</td><td style={field}>:</td><td style={field}>{sale.invoice_no}</td><td style={field}>Dated: {dmy(sale.sold_on)}</td><td style={field}>GSTIN</td><td style={field}>:</td><td style={field}>{sale.customer_gstin}</td></tr>
+          <tr><td style={field}>Party</td><td style={field}>:</td><td style={third} colSpan={2}>{sale.customer_name ?? "Cash"}</td><td style={field}>Aadhar</td><td style={field}>:</td><td /></tr>
+          <tr><td style={field}>Address</td><td style={field}>:</td><td style={third} colSpan={2}>{sale.customer_address}</td><td style={field}>PAN</td><td style={field}>:</td><td style={field}>{sale.customer_pan ?? sale.customer_gstin?.slice(2, 12)}</td></tr>
+          <tr><td style={field}>State</td><td style={field}>:</td><td style={third}>{placeOfSupply}</td><td style={{ ...field, paddingLeft: "24mm" }}>State Code: {sale.place_of_supply}</td><td style={field}>Place of Supply</td><td style={field}>:</td><td style={third}>{placeOfSupply}</td></tr>
+        </tbody>
+      </table>
 
       {/* The columns are ruled down to the totals however few products there are. */}
       <div style={{ position: "relative", border: line, ...(half ? { flex: "1 0 auto" } : { minHeight: "172mm" }) }}>
@@ -145,24 +143,24 @@ export function InvoiceA4({ sale, settings: s, wording = {}, copy, half }: BillP
           <td style={{ padding: "0 1.4mm", textAlign: "right", whiteSpace: "nowrap" }}>Bill Amount:</td>
           <td style={{ width: "13.6%", borderLeft: line, padding: "0 1.4mm", textAlign: "right" }}>{formatPaise(sale.grand_total)}</td>
         </tr></tbody></table>
-        <div style={{ ...bold, fontSize: "10pt", marginTop: "1.2mm", lineHeight: 1.25 }}>
+        <div style={{ ...bold, fontSize: "9.2pt", marginTop: "1.4mm", lineHeight: 1.25 }}>
           {gst && gstSummary(sale).map((r) => (
             <div key={r.rate} style={{ whiteSpace: "pre" }}>
-              {`${String(r.rate).padStart(2, "0")}% Amount: ${formatPaise(r.taxable)}`}<span style={{ display: "inline-block", width: "14mm" }} />
-              {sale.is_interstate ? `IGST Tax @ ${r.rate}%: ${formatPaise(r.igst)}` : <>{`CGST Tax @ ${r.rate / 2}%: ${formatPaise(r.cgst)}`}<span style={{ display: "inline-block", width: "9mm" }} />{`SGST Tax @ ${r.rate / 2}%: ${formatPaise(r.sgst)}`}</>}
+              <span style={part}>{`${String(r.rate).padStart(2, "0")}% Amount: ${formatPaise(r.taxable)}`}</span>
+              {sale.is_interstate ? `IGST Tax @  ${r.rate}%: ${formatPaise(r.igst)}` : <><span style={part}>{`CGST Tax @  ${r.rate / 2}%: ${formatPaise(r.cgst)}`}</span>{`SGST Tax @  ${r.rate / 2}%: ${formatPaise(r.sgst)}`}</>}
             </div>
           ))}
           <table style={table}><tbody>
             <tr><td colSpan={2} style={third}>{amountInWords(sale.grand_total)}</td><td style={{ ...third, textAlign: "right", whiteSpace: "nowrap" }}>for {s.business_name}</td></tr>
             <tr>
               <td style={{ ...third, width: "50%" }}>
-                <div style={{ fontSize: "8pt", whiteSpace: "nowrap" }}>Terms &amp; Conditions (E. &amp; O.E.{s.city ? ` Subject to ${s.city.toUpperCase()} Jurisdiction` : ""})</div>
+                <div style={{ fontSize: "7.3pt", whiteSpace: "nowrap" }}>Terms &amp; Conditions (E. &amp; O.E.{s.city ? ` Subject to ${s.city.toUpperCase()} Jurisdiction` : ""})</div>
                 {s.invoice_terms && <div style={{ whiteSpace: "pre-wrap" }}>{s.invoice_terms}</div>}
                 {sale.note && <div>Note: {sale.note}</div>}
                 {s.bank_details && <div style={{ whiteSpace: "pre-wrap", fontWeight: 400 }}>{s.bank_details}</div>}
               </td>
-              <td style={{ ...third, verticalAlign: "bottom", paddingTop: "5mm" }}>Customer Signature</td>
-              <td style={{ ...third, verticalAlign: "bottom", textAlign: "right", paddingTop: "5mm" }}>Authorised Signatory</td>
+              <td style={{ ...third, verticalAlign: "bottom" }}>Customer Signature</td>
+              <td style={{ ...third, verticalAlign: "bottom", textAlign: "right" }}>Authorised Signatory</td>
             </tr>
           </tbody></table>
         </div>

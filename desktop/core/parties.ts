@@ -1,7 +1,7 @@
 // Customers and suppliers: records, balances, payments and ledgers.
 import { z } from "zod";
 import { ANYONE, MANAGERS, audit, define, type Ctx } from "./core";
-import { AppError, zBoolD, zDate, zGstin, zId, zMethod, zMoney, zOptText, zRef, zState, zText } from "./util";
+import { AppError, zBoolD, zDate, zGstin, zId, zMethod, zMoney, zOptText, zPan, zRef, zState, zText } from "./util";
 
 const zParty = z.object({
   id: zId.nullish(),
@@ -41,7 +41,7 @@ function saveParty(ctx: Ctx, table: "customers" | "suppliers", a: z.output<typeo
 // ------------------------------------------------------------------ customers
 define("customers.list", ANYONE, z.object({}), (ctx) => ctx.db.all("select * from customers order by name collate nocase"));
 
-define("customers.save", ANYONE, zParty.extend({ city: zOptText(80), credit_limit: zMoney.nullish() }), (ctx, a) => {
+define("customers.save", ANYONE, zParty.extend({ pan: zPan, city: zOptText(80), credit_limit: zMoney.nullish() }), (ctx, a) => {
   // Cashiers may add customers at the counter, but credit terms and opening balances are for owner/manager.
   if (ctx.user.role === "cashier") {
     const old = a.id ? ctx.db.get<{ credit_limit: number | null; opening_balance: number; is_active: number }>("select * from customers where id = ?", a.id) : null;
@@ -49,7 +49,9 @@ define("customers.save", ANYONE, zParty.extend({ city: zOptText(80), credit_limi
       throw new AppError("Only an owner or manager can set credit limits, opening balances or deactivate a customer.", "forbidden");
     }
   }
-  const id = saveParty(ctx, "customers", a, { city: a.city, credit_limit: a.credit_limit ?? null });
+  // A GSTIN holds the PAN, so the two can never disagree.
+  const pan = a.gstin ? a.gstin.slice(2, 12) : a.pan;
+  const id = saveParty(ctx, "customers", a, { pan, city: a.city, credit_limit: a.credit_limit ?? null });
   return ctx.db.get("select * from customers where id = ?", id);
 });
 

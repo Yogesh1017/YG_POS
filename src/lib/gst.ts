@@ -30,3 +30,6 @@ export function isValidGstin(gstin: string): boolean {
 
 export const COMMON_GST_RATES = [0, 5, 12, 18, 28];
 export const UNITS = ["pcs", "kg", "g", "ltr", "ml", "m", "box", "pack", "dozen", "pair", "set"];
+
+/** Ice cream has one HSN code, whichever company makes it. A new product starts with it. */
+export const ICE_CREAM_HSN = "21050000";

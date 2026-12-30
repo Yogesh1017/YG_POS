@@ -8,6 +8,7 @@ import { ProductImportDialog } from "@/components/product-import";
 import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, EmptyState, Field, Input, Select, Spinner, td, th } from "@/components/ui";
 import { api, errorText, useApi } from "@/lib/api";
 import { COMMON_GST_RATES } from "@/lib/gst";
+import { ICE_CREAM_HSN } from "@/lib/gst";
 import { formatINR, paiseToDecimal, parseQty, parseRupees } from "@/lib/money";
 import { aboveMrp } from "@/lib/pricing";
 import { useShop } from "@/lib/session";
@@ -137,7 +138,7 @@ function ProductDialog({ product: p, brands, categories, onClose, onSaved }: { p
   const base = p?.units.find((u) => u.is_base);
   const [v, setV] = useState({
     name: p?.name ?? "", brand_id: p?.brand_id ? String(p.brand_id) : "", category_id: p?.category_id ? String(p.category_id) : "", flavour: p?.flavour ?? "", pack_size: p?.pack_size ?? "",
-    sku: p?.sku ?? "", barcode: p?.barcode ?? "", hsn_code: p?.hsn_code ?? "", tax_rate: p?.gst_pending ? "" : String((p?.tax_rate_bp ?? settings.default_tax_rate_bp) / 100),
+    sku: p?.sku ?? "", barcode: p?.barcode ?? "", hsn_code: p ? p.hsn_code ?? "" : ICE_CREAM_HSN, tax_rate: p?.gst_pending ? "" : String((p?.tax_rate_bp ?? settings.default_tax_rate_bp) / 100),
     price_includes_tax: p ? !!p.price_includes_tax : !!settings.prices_include_tax, base_unit: p?.base_unit ?? "pcs", weighed: p?.qty_decimals === 3,
     track_expiry: p ? !!p.track_expiry : true, low_stock: p ? formatQtyM(p.low_stock_m) : "0", cost: p ? String(p.cost4 / 10000) : "", description: p?.description ?? "", is_active: p ? !!p.is_active : true,
     mrp: p?.mrp ? paiseToDecimal(p.mrp) : "", base_price: base ? paiseToDecimal(base.sale_price) : "", opening: "", opening_expiry: "", opening_batch: "",
