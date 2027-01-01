@@ -122,8 +122,8 @@ function TierEditor({ unit, tiers, onChange }: { unit: string; tiers: TierRow[];
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
       {tiers.map((t, i) => (
         <span key={i} className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-1">
-          from <input aria-label={`Minimum ${unit} for quantity price ${i + 1}`} className="num h-6 w-14 rounded border border-border bg-surface px-1 text-right text-text" inputMode="decimal" value={t.min} onChange={(e) => onChange(tiers.map((x, j) => (j === i ? { ...x, min: e.target.value } : x)))} />
-          {unit}: ₹ <input aria-label={`Rate for quantity price ${i + 1} of ${unit}`} className="num h-6 w-20 rounded border border-border bg-surface px-1 text-right text-text" inputMode="decimal" value={t.price} onChange={(e) => onChange(tiers.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
+          from <input aria-label={`Minimum ${unit} for quantity price ${i + 1}`} className="num h-6 w-14 rounded border border-field bg-surface px-1 text-right text-text" inputMode="decimal" value={t.min} onChange={(e) => onChange(tiers.map((x, j) => (j === i ? { ...x, min: e.target.value } : x)))} />
+          {unit}: ₹ <input aria-label={`Rate for quantity price ${i + 1} of ${unit}`} className="num h-6 w-20 rounded border border-field bg-surface px-1 text-right text-text" inputMode="decimal" value={t.price} onChange={(e) => onChange(tiers.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
           <button type="button" aria-label="Remove quantity price" onClick={() => onChange(tiers.filter((_, j) => j !== i))}><X className="size-3.5" /></button>
         </span>
       ))}

@@ -823,6 +823,8 @@ await step("looks: on the usual screen sizes, light and dark, nothing is cut off
       const out = [], root = document.querySelector("dialog[open]") ?? document.body;
       if (document.documentElement.scrollWidth > innerWidth) out.push("the page is wider than the window");
       const main = document.querySelector("main");
+      const lines = document.querySelector("table")?.parentElement;
+      if (location.pathname === "/billing/" && innerHeight >= 768 && lines && lines.clientHeight < 300) out.push(`only ${lines.clientHeight}px left for the lines of a bill`);
       if (main && main.scrollWidth > main.clientWidth + 1) out.push(`the page runs ${main.scrollWidth - main.clientWidth}px off the side`);
       for (const el of root.querySelectorAll("*")) {
         const s = getComputedStyle(el), box = el.getBoundingClientRect();
@@ -852,7 +854,7 @@ await step("looks: on the usual screen sizes, light and dark, nothing is cut off
       await page.setViewportSize({ width: 1366, height: 768 });
       await page.goto(`${APP}${address}`);
       await page.getByRole("status").first().waitFor({ state: "detached" }).catch(() => {});
-      if (address === "/billing/") { await pickCustomer("sharma"); for (const [name, qty] of [["vanilla", 12], ["choco", 120]]) await addLine(name, qty); }
+      if (address === "/billing/") { await pickCustomer("sharma"); for (const [name, qty] of [["vanilla", 12], ["choco", 20000]]) await addLine(name, qty); }
       const name = address.replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home";
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
