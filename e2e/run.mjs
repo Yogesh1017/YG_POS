@@ -870,12 +870,14 @@ await step("looks: on the usual screen sizes, light and dark, nothing is cut off
   await page.evaluate(() => { localStorage.setItem("ygpos-theme", "light"); localStorage.removeItem("ygpos-invoice-draft"); });
   await page.goto(`${APP}/`);
   await signOut();
-  await L("Username").waitFor();
+  await page.getByText("4-digit PIN").waitFor();      // the owner set a PIN above
   eq(await page.title(), "Gupta Ice Cream Agency", "the window carries the shop's name");
   await page.getByText("Gupta Ice Cream Agency").waitFor();
   expect(!(await page.locator("body").innerText()).includes("YG POS"), "the sign-in page says only the shop's name");
   await inspect("sign-in page");
   await shot("look-sign-in");
+  await page.getByRole("button", { name: "Use username and password" }).click();
+  await inspect("sign-in page with the password");
   await page.setViewportSize({ width: 1440, height: 860 });
   await signIn("yogesh", "owner-pass");
   expect(problems.size === 0, `${problems.size} places to fix\n${[...problems].join("\n")}`);

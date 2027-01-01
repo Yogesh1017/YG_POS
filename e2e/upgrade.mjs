@@ -63,6 +63,8 @@ function snapshot(file) {
     return Object.fromEntries(tables.map((t) => [t, db.prepare(`select * from "${t}" order by rowid`).all().map((r) => ({ ...r }))]));
   } catch (e) { throw new Error(`reading ${file}: ${e.message}`); } finally { db.close(); }
 }
+/** The version of the database's layout. */
+const layout = () => { const db = new DatabaseSync(dbFile, { readOnly: true }); try { return db.prepare("pragma user_version").get().user_version; } finally { db.close(); } };
 /** The rows of `now` cut down to the tables, columns and row counts there were before. */
 const cut = (now, before) => Object.fromEntries(Object.entries(before).map(([t, rows]) => [t, (now[t] ?? []).slice(0, t === "audit_log" ? rows.length : undefined).map((r) => (rows[0] ? Object.fromEntries(Object.keys(rows[0]).map((k) => [k, r[k]])) : r))]));
 const withoutConfig = (s) => { const c = { ...s }; delete c.config; return c; };
@@ -98,15 +100,20 @@ try {
   await stop();
   shopBefore = snapshot(dbFile);
   ok(`the older version made a shop: ${products.length} products, ${customers.length} customers, ${sales.length} bills, last one ${sales.at(-1).invoice_no}`);
-  const filesBefore = new Set(readdirSync(backups));
+  const filesBefore = new Set(readdirSync(backups)), layoutBefore = layout(), keep = path.join(work, "before-update.db");
+  copyFileSync(dbFile, keep);
 
   await start(newApp, { YGPOS_SHOP_DETAILS: detailsFile });
   const pre = readdirSync(backups).filter((f) => !filesBefore.has(f) && f.endsWith("-pre-upgrade.db"));
-  expect(pre.length === 1, `one backup from before the update (${pre})`);
-  const keep = path.join(work, "before-update.db");
-  copyFileSync(path.join(backups, pre[0]), keep);
-  same(snapshot(keep), shopBefore, "the backup holds the shop exactly as it was");
-  ok("a backup was taken before the update, and it holds everything");
+  if (layout() === layoutBefore) {
+    expect(pre.length === 0, `no extra backup when the database does not change (${pre})`);
+    ok("the database needed no change for this version");
+  } else {
+    expect(pre.length === 1, `one backup from before the update (${pre})`);
+    copyFileSync(path.join(backups, pre[0]), keep);
+    same(snapshot(keep), shopBefore, "the backup holds the shop exactly as it was");
+    ok("a backup was taken before the update, and it holds everything");
+  }
 
   await signIn();
   const now = snapshot(dbFile);
