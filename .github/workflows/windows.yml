@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  test:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -33,31 +33,95 @@ jobs:
           npx playwright install chromium
       - name: End-to-end test (browser + local database)
         run: npm run test:e2e
+        env:
+          E2E_SCREENSHOTS: screenshots
+      # Pictures of every page with the made-up shop of the test.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Desktop shell test (Electron on Windows)
         run: npm run test:desktop
-      # The real installers, one after the other, on a made-up shop. The new one is not kept: a branch releases nothing.
-      - name: Update test (1.3.0 to this version and back)
-        if: github.ref != 'refs/heads/main'
+
+  # The real installers, one after the other, on a made-up shop. The new one is not kept: a branch releases nothing.
+  update:
+    if: github.ref != 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - from: 1.3.0
+          # Installed in the shop from these commits; never released.
+          - from: 1.4.0
+            commit: 73d10ba01e64e90f52594b8b70134e70d52b17c1
+          - from: 1.4.1
+            commit: a1f5fc67a86c03c4dbf1bcaa7f782d4305e8b069
+    name: Update from ${{ matrix.from }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - name: Build this version, and the same with a made-up shop's details
+        shell: bash
+        run: |
+          npm run build
+          npx electron-builder --win nsis --x64 --publish never
+          echo '{"business_name":"SAMPLE ICE SHOP","phone":"9000000000"}' > "$RUNNER_TEMP/shop.json"
+          npm run dist:shop -- "$RUNNER_TEMP/shop.json"
+          mkdir new-version && mv release/*.exe new-version/ && mv release-shop/*.exe new-version/shop.exe
+      - name: Get the older version
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ matrix.commit }}
         run: |
-          gh release download v1.3.0 --dir old-version
-          (cd old-version && sha256sum --check SHA256SUMS.txt)
-          npx electron-builder --win nsis --x64 --publish never
-          node e2e/upgrade.mjs old-version/YG-POS-Setup-1.3.0.exe release/YG-POS-Setup-$(node -p "require('./package.json').version").exe
-      # 1.4.0 was installed in the shop from this commit; it was never released.
-      - name: Update test (1.4.0 to this version and back)
-        if: github.ref != 'refs/heads/main'
+          mkdir old-version
+          if [ -z "$COMMIT" ]; then
+            gh release download v${{ matrix.from }} --dir old-version
+            (cd old-version && sha256sum --check SHA256SUMS.txt)
+          else
+            git fetch --depth 1 origin "$COMMIT"
+            git checkout -q --detach FETCH_HEAD
+            npm run build && npx electron-builder --win nsis --x64 --publish never
+            mv release/*.exe old-version/
+            git checkout -q --detach "$GITHUB_SHA"
+          fi
+      - name: Update test (to this version and back)
+        shell: bash
+        run: node e2e/upgrade.mjs old-version/YG-POS-Setup-${{ matrix.from }}.exe new-version/YG-POS-Setup-$(node -p "require('./package.json').version").exe
+      # As in a shop: the installer with the shop's name over the version that is there.
+      - name: Shop installer over the older version
+        if: matrix.from == '1.4.1'
         shell: bash
         run: |
+          for u in "$LOCALAPPDATA/Programs/yg-pos" "$TEMP"/ygpos-upgrade-*/app; do
+            if [ -f "$u/Uninstall YG POS.exe" ]; then "$u/Uninstall YG POS.exe" /S; fi
+          done
+          sleep 15
           rm -rf "$APPDATA/yg-pos"
-          mkdir new-version && mv release/*.exe new-version/
-          git fetch --depth 1 origin 73d10ba01e64e90f52594b8b70134e70d52b17c1
-          git checkout -q --detach FETCH_HEAD
-          npm run build && npx electron-builder --win nsis --x64 --publish never
-          git checkout -q --detach "$GITHUB_SHA"
-          node e2e/upgrade.mjs release/YG-POS-Setup-1.4.0.exe new-version/YG-POS-Setup-$(node -p "require('./package.json').version").exe
+          node e2e/shop-installer.mjs old-version/YG-POS-Setup-1.4.1.exe new-version/shop.exe "Sample Ice Shop"
+
+  installer:
+    needs: [test, update]
+    if: always() && needs.test.result == 'success' && needs.update.result != 'failure'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       # A branch is work in progress: build a separate test app, never an installer that replaces the real one.
       - name: Build the test copy
         if: github.ref != 'refs/heads/main'
@@ -70,7 +134,7 @@ jobs:
           if-no-files-found: error
       - name: Build Windows installer
         if: github.ref == 'refs/heads/main'
-        run: npx electron-builder --win nsis --x64 --publish never
+        run: npm run build && npx electron-builder --win nsis --x64 --publish never
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:

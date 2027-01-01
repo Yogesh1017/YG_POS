@@ -46,3 +46,5 @@ next-env.d.ts
 /release/
 /release-test/
 /.data/
+release-shop/
+shop-details.json

@@ -252,7 +252,7 @@ describe("backup, verification and restore", () => {
       upgraded.close();
       // an app OLDER than the data refuses to open it rather than risk damage
       MIGRATIONS.pop();
-      expect(() => createCore({ dataDir: shop.dir })).toThrow(/newer version of YG POS/);
+      expect(() => createCore({ dataDir: shop.dir })).toThrow(/newer version of this app/);
     } finally {
       MIGRATIONS.length = shipped;
     }

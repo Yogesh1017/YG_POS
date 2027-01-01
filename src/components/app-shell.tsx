@@ -5,11 +5,10 @@ import { BarChart3, HardDriveDownload, LayoutDashboard, LogOut, Menu, Moon, Pack
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, Field, Input, cn } from "@/components/ui";
 import { api, errorText, onPasswordNeeded, useApi } from "@/lib/api";
+import { screenName } from "@/lib/name";
 import { useSession, useShop } from "@/lib/session";
 import type { Role } from "@/lib/types";
 
-/** A name typed all in capitals for the printed bill reads easier on screen with only its first letters in capitals. */
-export const screenName = (name: string): string => (name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s.(&-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : name);
 
 const ALL: Role[] = ["owner", "manager", "cashier"], MGR: Role[] = ["owner", "manager"];
 const NAV: { href: string; label: string; icon: typeof Package; roles: Role[]; key?: string }[] = [

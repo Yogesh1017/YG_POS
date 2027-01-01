@@ -31,7 +31,7 @@ export async function api<T = unknown>(method: string, args: unknown = {}): Prom
   try {
     res = await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json", "x-session": getToken() ?? "" }, body: JSON.stringify({ method, args }) });
   } catch {
-    throw new ApiError("The app's data service is not responding. Close YG POS and open it again.", "internal");
+    throw new ApiError("The app's data service is not responding. Close the app and open it again.", "internal");
   }
   const body = (await res.json()) as { ok: true; data: T } | { ok: false; error: { code: string; message: string; data?: unknown } };
   if (body.ok) return body.data;

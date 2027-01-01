@@ -34,7 +34,7 @@ function Cashbook() {
       {book.error ? <ErrorNote onRetry={book.reload}>{book.error}</ErrorNote> : !book.data ? <Spinner /> : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <Card className="p-4"><div className="text-xs text-muted">Money in</div><div className="num mt-1 text-xl font-semibold text-primary">{formatINR(book.data.receipts)}</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Money in</div><div className="num mt-1 text-xl font-semibold text-good">{formatINR(book.data.receipts)}</div></Card>
             <Card className="p-4"><div className="text-xs text-muted">Money out</div><div className="num mt-1 text-xl font-semibold text-danger">{formatINR(book.data.payments)}</div></Card>
             <Card className="p-4"><div className="text-xs text-muted">Net for the period</div><div className={`num mt-1 text-xl font-semibold ${book.data.net < 0 ? "text-danger" : ""}`}>{formatINR(book.data.net)}</div></Card>
           </div>

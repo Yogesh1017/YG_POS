@@ -84,7 +84,7 @@ export function migrate(db: Db, beforeUpgrade?: (from: number) => void): void {
   const current = db.version;
   const LATEST_VERSION = latestVersion();
   if (current > LATEST_VERSION) {
-    throw new Error(`This database was written by a newer version of YG POS (schema ${current}). Install the latest version of the app.`);
+    throw new Error(`This database was written by a newer version of this app (schema ${current}). Install the latest version.`);
   }
   if (current === LATEST_VERSION) return;
   if (current > 0) beforeUpgrade?.(current);

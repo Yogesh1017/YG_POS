@@ -47,7 +47,7 @@ export default function SalesSummaryPage() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card className="p-4"><div className="text-xs text-muted">Invoices</div><div className="num mt-1 text-xl font-semibold">{d.totals.invoices}</div><div className="text-xs text-muted">{d.totals.cancelled} cancelled</div></Card>
             <Card className="p-4"><div className="text-xs text-muted">Billed (incl. GST)</div><div className="num mt-1 text-xl font-semibold">{formatINR(d.totals.billed)}</div><div className="text-xs text-muted">before returns of {formatINR(d.totals.returns)}</div></Card>
-            <Card className="p-4"><div className="text-xs text-muted">Received</div><div className="num mt-1 text-xl font-semibold text-primary">{formatINR(d.totals.received)}</div></Card>
+            <Card className="p-4"><div className="text-xs text-muted">Received</div><div className="num mt-1 text-xl font-semibold text-good">{formatINR(d.totals.received)}</div></Card>
             <Card className="p-4"><div className="text-xs text-muted">Still owed by customers</div><div className={`num mt-1 text-xl font-semibold ${d.totals.outstanding > 0 ? "text-warn" : ""}`}>{formatINR(d.totals.outstanding)}</div></Card>
           </div>
           <p className="text-xs text-muted">

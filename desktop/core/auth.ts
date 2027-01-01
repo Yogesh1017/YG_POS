@@ -32,9 +32,15 @@ const BUSINESS_COLS = ["business_name", "legal_name", "phone", "email", "address
 const newRecoveryKey = (): string => randomBytes(10).toString("hex").toUpperCase().match(/.{4}/g)!.join("-");
 const publicSettings = "select business_name, legal_name, phone, email, address, city, pincode, state_code, gst_registered, gstin, default_tax_rate_bp, prices_include_tax, round_off_total, invoice_prefix, invoice_terms, bank_details, receipt_footer, setup_complete, track_stock from settings where id = 1";
 
+/** The shop's name: as typed in the settings, or from its installer until it is set up. */
+export const shopName = (core: Core): string => {
+  const s = core.db.get<{ setup_complete: number; business_name: string }>("select setup_complete, business_name from settings where id = 1")!;
+  return s.setup_complete ? s.business_name : core.opts.shopDetails?.business_name ?? "";
+};
+
 define("app.status", "public", z.object({}), (ctx) => {
-  const s = ctx.db.get<{ setup_complete: number; business_name: string }>("select setup_complete, business_name from settings where id = 1")!;
-  return { setup_complete: !!s.setup_complete, business_name: s.business_name, user: ctx.user.id ? ctx.user : null };
+  const s = ctx.db.get<{ setup_complete: number }>("select setup_complete from settings where id = 1")!;
+  return { setup_complete: !!s.setup_complete, business_name: shopName(ctx.core), user: ctx.user.id ? ctx.user : null };
 });
 
 // First run only: creates the owner account and the business profile.

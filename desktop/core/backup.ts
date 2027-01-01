@@ -42,18 +42,18 @@ export function inspectBackup(file: string): BackupInfo {
   try {
     db = new Db(file, { readOnly: true });
   } catch {
-    throw new AppError("That file is not a YG POS backup.");
+    throw new AppError("That file is not a backup of this app.");
   }
   try {
     let check: string | undefined;
     try {
       check = db.get<{ integrity_check: string }>("pragma integrity_check")?.integrity_check;
     } catch {
-      throw new AppError("That file is not a YG POS backup, or it is damaged.");
+      throw new AppError("That file is not a backup of this app, or it is damaged.");
     }
     if (check !== "ok") throw new AppError("This backup file is damaged and cannot be used.");
-    if (!db.get("select 1 from sqlite_master where type = 'table' and name = 'settings'")) throw new AppError("That file is not a YG POS backup.");
-    if (db.version > latestVersion()) throw new AppError("This backup was made by a newer version of YG POS. Install the latest version of the app first.");
+    if (!db.get("select 1 from sqlite_master where type = 'table' and name = 'settings'")) throw new AppError("That file is not a backup of this app.");
+    if (db.version > latestVersion()) throw new AppError("This backup was made by a newer version of this app. Install the latest version first.");
     const name = path.basename(file);
     const taken = parseStamp(name) ?? statSync(file).mtime;
     return { file, name, size, taken_at: taken.toISOString(), kind: NAME.exec(name)?.[3] ?? "file", ...fingerprint(db) };

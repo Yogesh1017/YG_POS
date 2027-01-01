@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { BusinessFields, businessDefaults, businessPayload, useBusinessForm } from "@/components/business-form";
 import { Button, Field, Input, Spinner } from "@/components/ui";
 import { api, errorText, useApi } from "@/lib/api";
+import { APP_NAME } from "@/lib/name";
 import { useSession } from "@/lib/session";
 import type { Settings } from "@/lib/types";
 
@@ -18,7 +19,7 @@ export default function SetupPage() {
 }
 
 function SetupForm({ details }: { details: Partial<Settings> | null }) {
-  const { status, signIn } = useSession();
+  const { status, name: shop, signIn } = useSession();
   const router = useRouter();
   const { v, set } = useBusinessForm(businessDefaults(details ? { round_off_total: 1, ...details, gst_registered: details.gstin ? 1 : 0 } as Settings : null));
   const [name, setName] = useState("");
@@ -64,7 +65,7 @@ function SetupForm({ details }: { details: Partial<Settings> | null }) {
   if (status !== "needs_setup") return <Spinner />;
   return (
     <main className="mx-auto max-w-2xl p-4 py-10">
-      <h1 className="text-xl font-semibold tracking-tight">Set up YG POS on this computer</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Set up {shop === APP_NAME ? shop : `${shop} billing`} on this computer</h1>
       <p className="mt-1 mb-6 text-sm text-muted">All data stays on this computer. No internet connection is needed.</p>
       <form onSubmit={submit} noValidate className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-6">
         <fieldset className="grid gap-4 sm:grid-cols-2">

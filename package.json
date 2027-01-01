@@ -1,6 +1,6 @@
 {
   "name": "yg-pos",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,6 +10,7 @@
     "start": "electron .",
     "serve": "node dist-desktop/dev-server.js",
     "dist:test": "node scripts/dist-test.mjs",
+    "dist:shop": "node scripts/dist-shop.mjs",
     "dist": "npm run build && electron-builder --win nsis --x64 --publish never",
     "lint": "eslint src desktop tests e2e",
     "typecheck": "tsc --noEmit",
@@ -48,7 +49,7 @@
     "zustand": "^5.1.0"
   },
   "description": "Offline wholesale billing and stock for a single Windows computer",
-  "author": "YG POS",
+  "author": "YG",
   "license": "MIT",
   "main": "dist-desktop/main.js",
   "build": {

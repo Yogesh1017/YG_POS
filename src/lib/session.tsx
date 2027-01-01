@@ -1,11 +1,14 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, errorText, setToken } from "./api";
+import { appName } from "./name";
 import type { Role, Settings, User } from "./types";
 
 type Status = "loading" | "needs_setup" | "signed_out" | "ready" | "error";
 interface SessionValue {
   status: Status; user: User | null; settings: Settings | null; error: string | null;
+  /** What the app is called on screen: the shop's own name, once known. */
+  name: string;
   refresh: () => Promise<void>;
   signIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -14,10 +17,12 @@ const Ctx = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Pick<SessionValue, "status" | "user" | "settings" | "error">>({ status: "loading", user: null, settings: null, error: null });
+  const [shop, setShop] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const s = await api<{ setup_complete: boolean; user: User | null }>("app.status");
+      const s = await api<{ setup_complete: boolean; business_name: string; user: User | null }>("app.status");
+      setShop(s.business_name);
       if (!s.setup_complete) return setState({ status: "needs_setup", user: null, settings: null, error: null });
       if (!s.user) return setState({ status: "signed_out", user: null, settings: null, error: null });
       setState({ status: "ready", user: s.user, settings: await api<Settings>("settings.get"), error: null });
@@ -40,7 +45,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await load();
   }, [load]);
 
-  const value = useMemo(() => ({ ...state, refresh: load, signIn, signOut }), [state, load, signIn, signOut]);
+  const name = appName(shop);
+  useEffect(() => { document.title = name; }, [name]);
+
+  const value = useMemo(() => ({ ...state, name, refresh: load, signIn, signOut }), [state, name, load, signIn, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

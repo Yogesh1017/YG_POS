@@ -4,11 +4,12 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from "electron";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { backupNow, createCore, readShopDetails, type Core } from "./core";
+import { appName } from "../src/lib/name";
+import { backupNow, createCore, readShopDetails, shopName, type Core } from "./core";
 import { createHandler } from "./server";
 
 const ORIGIN = "app://ygpos";
-const WINDOW_TINT = "#f4f2ec";
+const WINDOW_TINT = "#fbf0ee";
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 /** The test copy is a separate app with its own data folder, so it can sit beside the real one and never touch it. */
@@ -23,6 +24,8 @@ let win: BrowserWindow | null = null;
 let backupTimer: NodeJS.Timeout | null = null;
 
 const dataDir = () => process.env.YGPOS_DATA ?? path.join(app.getPath("userData"), "data");
+/** The shop's own name on the window and in the taskbar. */
+const windowTitle = () => (TEST_COPY ? "YG POS TEST" : appName(core && shopName(core)));
 const isSetUp = () => !!core?.db.get<{ n: number }>("select setup_complete as n from settings where id = 1")?.n;
 
 function autoBackup(kind: "start" | "auto" | "close"): void {
@@ -73,7 +76,7 @@ function registerIpc(): void {
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle("desktop:pickBackupFile", async () => {
-    const r = await dialog.showOpenDialog(win!, { title: "Choose a YG POS backup file", properties: ["openFile"], filters: [{ name: "YG POS backup", extensions: ["db"] }] });
+    const r = await dialog.showOpenDialog(win!, { title: "Choose a backup file", properties: ["openFile"], filters: [{ name: "Backup", extensions: ["db"] }] });
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle("desktop:openFolder", (_e, folder: string) => void shell.openPath(folder));
@@ -82,7 +85,7 @@ function registerIpc(): void {
 
 function createWindow(): void {
   win = new BrowserWindow({
-    width: 1366, height: 800, minWidth: 1024, minHeight: 640, show: false, title: TEST_COPY ? "YG POS TEST" : "YG POS", backgroundColor: WINDOW_TINT,
+    width: 1366, height: 800, minWidth: 1024, minHeight: 640, show: false, title: windowTitle(), backgroundColor: WINDOW_TINT,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   // The window only ever shows the app itself.
@@ -90,7 +93,7 @@ function createWindow(): void {
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(ORIGIN)) e.preventDefault(); });
   win.once("ready-to-show", () => { win?.maximize(); win?.show(); });
   win.on("closed", () => { win = null; });
-  if (TEST_COPY) win.on("page-title-updated", (e) => e.preventDefault());
+  win.on("page-title-updated", (e) => { e.preventDefault(); win?.setTitle(windowTitle()); });
   void win.loadURL(`${ORIGIN}/`);
 }
 
@@ -103,7 +106,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       core = createCore({ dataDir: dataDir(), shopDetails: readShopDetails(process.env.YGPOS_SHOP_DETAILS ?? path.join(process.resourcesPath, "shop-details.json")) });
     } catch (e) {
-      dialog.showErrorBox("YG POS cannot open its data", `${e instanceof Error ? e.message : e}\n\nData folder: ${dataDir()}\nBackups are in the "backups" folder inside it. Do not delete anything; contact whoever supports this software.`);
+      dialog.showErrorBox("The billing app cannot open its data", `${e instanceof Error ? e.message : e}\n\nData folder: ${dataDir()}\nBackups are in the "backups" folder inside it. Do not delete anything; contact whoever supports this software.`);
       app.exit(1);
       return;
     }

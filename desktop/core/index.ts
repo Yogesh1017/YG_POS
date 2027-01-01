@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Core, type CoreOptions, type ShopDetails } from "./core";
 import { cleanInterruptedRestore } from "./backup";
 import { fillShopDetails } from "./auth";
+export { shopName } from "./auth";
 import "./catalog";
 import "./stock";
 import "./parties";

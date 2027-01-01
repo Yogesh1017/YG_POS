@@ -220,7 +220,7 @@ function HistoryDialog({ product, onClose }: { product: Product; onClose: () => 
           <tbody className="divide-y divide-border">
             {q.data.map((m) => (
               <tr key={m.id}><td className={`${td} whitespace-nowrap text-muted`}>{formatDateTime(m.created_at)}</td><td className={td}>{REASONS[m.reason] ?? m.reason}</td>
-                <td className={`${td} num text-right font-medium ${m.qty_m < 0 ? "text-danger" : "text-primary"}`}>{m.qty_m > 0 ? "+" : ""}{formatQtyM(m.qty_m)}</td>
+                <td className={`${td} num text-right font-medium ${m.qty_m < 0 ? "text-danger" : "text-good"}`}>{m.qty_m > 0 ? "+" : ""}{formatQtyM(m.qty_m)}</td>
                 <td className={`${td} num text-muted`}>{m.batch_no}</td><td className={`${td} text-muted`}>{[m.user_name, m.note].filter(Boolean).join(" · ")}</td></tr>
             ))}
           </tbody>

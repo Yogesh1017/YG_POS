@@ -45,7 +45,7 @@ async function step(name, fn) {
   try { await fn(); passed += 1; console.log(`  ✓ ${name}`); }
   catch (e) {
     failures.push(name);
-    console.log(`  ✗ ${name}\n      ${String(e.message).split("\n").slice(0, 8).join("\n      ")}`);
+    console.log(`  ✗ ${name}\n      ${String(e.message).split("\n").slice(0, 60).join("\n      ")}`);
     if (shots && page) await page.screenshot({ path: path.join(shots, `FAIL.png`) }).catch(() => {});
   }
 }
@@ -524,7 +524,7 @@ await step("backup: a second location is set and tested, a backup is checked, an
   await nav("Settings");
   await page.getByRole("tab", { name: "Backup and restore" }).click();
   await page.getByRole("row", { name: /manual/ }).first().getByRole("button", { name: "Check" }).click();
-  await dialog().getByText("complete, undamaged YG POS backup").waitFor();
+  await dialog().getByText("complete, undamaged backup").waitFor();
   await dialog().getByRole("button", { name: /Restore this backup/ }).click();
   await dialog().getByLabel("Type RESTORE to confirm").fill("RESTORE");
   await dialog().getByRole("button", { name: "Restore", exact: true }).click();
@@ -808,6 +808,77 @@ await step("PIN: set with the password, easy ones refused; it signs in from the 
   await page.keyboard.type("4907");
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
   await page.getByText("Yogesh · owner").first().waitFor();
+});
+
+await step("looks: on the usual screen sizes, light and dark, nothing is cut off or runs off the page, and all text is easy to read", async () => {
+  await page.goto(`${APP}/`);
+  const problems = new Set();
+  const inspect = async (where) => {
+    for (const p of await page.evaluate(() => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+      const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+      const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const behind = (el) => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3]) stack.push(c); if (c[3] === 1) break; } return stack.reverse().reduce((b, c) => over(c, b), [255, 255, 255, 1]); };
+      const out = [], root = document.querySelector("dialog[open]") ?? document.body;
+      if (document.documentElement.scrollWidth > innerWidth) out.push("the page is wider than the window");
+      const main = document.querySelector("main");
+      if (main && main.scrollWidth > main.clientWidth + 1) out.push(`the page runs ${main.scrollWidth - main.clientWidth}px off the side`);
+      for (const el of root.querySelectorAll("*")) {
+        const s = getComputedStyle(el), box = el.getBoundingClientRect();
+        if (!box.width || !box.height || s.visibility === "hidden" || el.closest("#print-root, .sr-only, [data-sonner-toaster], option, script, style")) continue;
+        const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").trim();
+        const text = own || (el.matches("input:not([type=checkbox]):not([type=date]), textarea") ? el.value || el.placeholder : "");
+        if (!text) continue;
+        if (el.matches("button, a, h1, h2, h3, th, dt, dd, label, .num") && s.overflow !== "visible" && !el.matches(".truncate, .truncate *") && el.scrollWidth > el.clientWidth + 1) out.push(`cut off: "${text.slice(0, 40)}"`);
+        if (el.matches("button, th") && el.scrollWidth > el.clientWidth + 1) out.push(`too narrow for its words: "${text.slice(0, 40)}"`);
+        if (el.matches("input.num, input[inputmode=decimal]") && el.scrollWidth > el.clientWidth + 1) out.push(`a number does not fit its box: "${text}"`);
+        if (el.matches(":disabled, :disabled *") || el.closest("svg")) continue;
+        let faint = 1; for (let e = el; e; e = e.parentElement) faint *= Number(getComputedStyle(e).opacity);
+        if (faint < 1) continue;   // an inactive product, dimmed on purpose
+        const bg = behind(el), fg = over(rgba(own || el.value ? s.color : getComputedStyle(el, "::placeholder").color), bg), [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
+        const size = parseFloat(s.fontSize), large = size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700);
+        if (ratio < (large ? 3 : 4.5)) out.push(`hard to read (${ratio.toFixed(1)}): "${text.slice(0, 40)}"`);
+        if (size < 13.9) out.push(`small text (${size}px): "${text.slice(0, 40)}"`);
+      }
+      return [...new Set(out)];
+    })) problems.add(`${where}: ${p}`);
+  };
+  const sizes = [[1366, 768], [1024, 640], [1280, 720], [1920, 1080]];
+  const pages = ["/", "/billing/", "/sales-summary/", "/sales/", "/customers/", "/products/", "/purchases/", "/suppliers/", "/cashbook/", "/expenses/", "/reports/", "/settings/", "/settings/?tab=users", "/settings/?tab=printing", "/settings/?tab=backup", "/settings/?tab=account"];
+  for (const dark of [false, true]) {
+    await page.evaluate((d) => { localStorage.setItem("ygpos-theme", d ? "dark" : "light"); localStorage.removeItem("ygpos-invoice-draft"); }, dark);
+    for (const address of pages) {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(`${APP}${address}`);
+      await page.getByRole("status").first().waitFor({ state: "detached" }).catch(() => {});
+      if (address === "/billing/") { await pickCustomer("sharma"); for (const [name, qty] of [["vanilla", 12], ["choco", 120]]) await addLine(name, qty); }
+      const name = address.replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home";
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await inspect(`${address} at ${width} x ${height}, ${dark ? "dark" : "light"}`);
+        if (width === 1366 || address === "/billing/") await shot(`look-${name}-${width}${dark ? "-dark" : ""}`);
+      }
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${APP}/products/`);
+    await page.getByRole("button", { name: "Add product" }).first().click();
+    await inspect(`add product, ${dark ? "dark" : "light"}`);
+    await shot(`look-add-product${dark ? "-dark" : ""}`);
+  }
+  await page.evaluate(() => { localStorage.setItem("ygpos-theme", "light"); localStorage.removeItem("ygpos-invoice-draft"); });
+  await page.goto(`${APP}/`);
+  await signOut();
+  await L("Username").waitFor();
+  eq(await page.title(), "Gupta Ice Cream Agency", "the window carries the shop's name");
+  await page.getByText("Gupta Ice Cream Agency").waitFor();
+  expect(!(await page.locator("body").innerText()).includes("YG POS"), "the sign-in page says only the shop's name");
+  await inspect("sign-in page");
+  await shot("look-sign-in");
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await signIn("yogesh", "owner-pass");
+  expect(problems.size === 0, `${problems.size} places to fix\n${[...problems].join("\n")}`);
 });
 
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {

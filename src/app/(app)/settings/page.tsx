@@ -134,7 +134,7 @@ function PrintingTab() {
       <div className="space-y-1.5 text-sm text-muted">
         <p className="font-medium text-text">Hardware notes</p>
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>Install each printer in Windows first (with its driver) and print a Windows test page. YG POS prints through Windows.</li>
+          <li>Install each printer in Windows first (with its driver) and print a Windows test page. The app prints through Windows.</li>
           <li>For a thermal printer, set the paper size in the Windows printer preferences to match the roll (80 mm or 58 mm).</li>
           <li>“Save PDF” on any invoice writes a real PDF file you can keep or send.</li>
           <li>A barcode scanner that types like a keyboard works in every product search box. Set it to send Enter after each scan.</li>
@@ -179,7 +179,7 @@ function BackupTab() {
   return (
     <div className="space-y-4">
       {s.warning ? <p role="alert" className="rounded-lg border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-warn">{s.warning}</p>
-        : <p className="rounded-lg border border-border bg-primary-soft px-4 py-3 text-sm text-primary">Backups are up to date in both locations.</p>}
+        : <p className="rounded-lg border border-border bg-good-soft px-4 py-3 text-sm text-good">Backups are up to date in both locations.</p>}
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm">
@@ -193,7 +193,7 @@ function BackupTab() {
         </div>
         {isOwner && (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void saveFolder(folder.trim()); }}>
-            <Field label="Second backup location (USB or external drive)" hint="Backups on the same disk as the app do not protect you if that disk fails." className="min-w-64 flex-1">{(p) => <Input {...p} className="num" placeholder="E:\YG-POS-Backups" value={folder} onChange={(e) => setFolder(e.target.value)} />}</Field>
+            <Field label="Second backup location (USB or external drive)" hint="Backups on the same disk as the app do not protect you if that disk fails." className="min-w-64 flex-1">{(p) => <Input {...p} className="num" placeholder="E:\Billing-Backups" value={folder} onChange={(e) => setFolder(e.target.value)} />}</Field>
             {desktop() && <Button onClick={async () => { const f = await desktop()!.pickFolder(); if (f) { setFolder(f); await saveFolder(f); } }}><FolderOpen className="size-4" /> Choose folder</Button>}
             <Button type="submit">Save</Button>
           </form>
@@ -222,7 +222,7 @@ function BackupTab() {
 
       {checked && (
         <Dialog open onClose={() => setChecked(null)} title="Backup check" footer={<><Button onClick={() => setChecked(null)}>Close</Button><Button variant="danger" onClick={() => { setRestoring(checked); setChecked(null); }}><RotateCcw className="size-4" /> Restore this backup…</Button></>}>
-          <p className="mb-3 rounded-md bg-primary-soft px-3 py-2 text-sm text-primary">This file is a complete, undamaged YG POS backup.</p>
+          <p className="mb-3 rounded-md bg-good-soft px-3 py-2 text-sm text-good">This file is a complete, undamaged backup.</p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
             <dt className="text-muted">Taken</dt><dd>{formatDateTime(checked.taken_at)}</dd>
             <dt className="text-muted">Business</dt><dd>{checked.business_name}</dd>
@@ -307,7 +307,7 @@ function AccountTab() {
       </form>
       <PinForm />
       <Button variant="ghost" onClick={() => void signOut()}>Sign out</Button>
-      {version && <p className="text-xs text-muted">YG POS version {version}</p>}
+      {version && <p className="text-xs text-muted">Version {version}</p>}
     </Card>
   );
 }
