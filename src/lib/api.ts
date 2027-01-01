@@ -21,6 +21,10 @@ export function setToken(t: string | null): void {
   else sessionStorage.removeItem(TOKEN_KEY);
 }
 
+let askPassword: (() => Promise<boolean>) | null = null;
+/** The signed-in screens register the box that asks for the password after a PIN sign-in. */
+export function onPasswordNeeded(ask: (() => Promise<boolean>) | null): void { askPassword = ask; }
+
 /** Call a core method. Throws ApiError with a message that can be shown to the user. */
 export async function api<T = unknown>(method: string, args: unknown = {}): Promise<T> {
   let res: Response;
@@ -31,6 +35,7 @@ export async function api<T = unknown>(method: string, args: unknown = {}): Prom
   }
   const body = (await res.json()) as { ok: true; data: T } | { ok: false; error: { code: string; message: string; data?: unknown } };
   if (body.ok) return body.data;
+  if (body.error.code === "needs_password" && askPassword && (await askPassword())) return api<T>(method, args);
   if (body.error.code === "auth" && getToken()) {
     setToken(null);
     window.dispatchEvent(new Event("ygpos-signed-out"));

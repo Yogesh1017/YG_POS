@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { ANYONE, OWNER, audit, define, hashPassword, verifyPassword, zPassword, type Core, type User } from "./core";
+import { checkOwnPassword, clearPinFailures, removePin } from "./pin";
 import { AppError, isValidGstin, zBool, zBoolD, zId, zOptText, zState, zText } from "./util";
 
 const zUsername = z.string().trim().min(3, "Use at least 3 characters").max(30).regex(/^[a-zA-Z0-9._-]+$/, "Letters, digits, dot, dash and underscore only");
@@ -79,12 +80,12 @@ define("auth.login", "public", z.object({ username: z.string().trim().min(1), pa
   const ok = !!u && !!u.is_active && verifyPassword(a.password, u.password_hash);
   ctx.core.noteLogin(a.username, ok);
   if (!ok) throw new AppError("Wrong username or password.", "auth");
+  if ((u as { pin_fails?: number }).pin_fails) clearPinFailures(ctx, u!.id);                       // the password is the way back in after too many wrong PINs
   return { token: ctx.core.startSession(u!.id), user: { id: u!.id, username: u!.username, display_name: u!.display_name, role: u!.role } };
 });
 
 define("auth.changePassword", ANYONE, z.object({ current: z.string(), next: zPassword }), (ctx, a) => {
-  const u = ctx.db.get<{ password_hash: string }>("select password_hash from users where id = ?", ctx.user.id)!;
-  if (!verifyPassword(a.current, u.password_hash)) throw new AppError("Your current password is not correct.", "auth");
+  checkOwnPassword(ctx, a.current);
   ctx.db.run("update users set password_hash = ? where id = ?", hashPassword(a.next), ctx.user.id);
   audit(ctx, "auth.change_password", "user", ctx.user.id);
 });
@@ -100,6 +101,7 @@ define("auth.recover", "public", z.object({ recovery_key: z.string().trim().min(
   const key = newRecoveryKey();
   ctx.db.run("update users set password_hash = ?, is_active = 1 where id = ?", hashPassword(a.password), owner.id);
   ctx.db.run("update settings set recovery_hash = ? where id = 1", hashPassword(key));
+  removePin(ctx, owner.id);
   ctx.core.endSessionsOf(owner.id);
   audit({ ...ctx, user: owner }, "auth.recover", "user", owner.id);
   return { username: owner.username, recovery_key: key };
@@ -110,7 +112,7 @@ define("settings.update", OWNER, zBusiness, (ctx, a) => {
   ctx.db.run(`update settings set ${BUSINESS_COLS.map((c) => `${c} = ?`).join(", ")} where id = 1`, ...BUSINESS_COLS.map((c) => a[c]));
   audit(ctx, "settings.update", "settings", 1);
   return ctx.db.get(publicSettings);
-});
+}, { confirm: true });
 
 // Per-computer preferences. Only known keys are accepted.
 const CONFIG_KEYS = ["a4_printer", "thermal_printer", "thermal_width", "default_paper", "silent_print", "backup_dir_2", "bill_title", "bill_tagline", "bill_address"] as const;
@@ -128,16 +130,16 @@ define("users.create", OWNER, z.object({ username: zUsername, display_name: zTex
     a.username, a.display_name, a.role, hashPassword(a.password), ctx.now.toISOString());
   audit(ctx, "user.create", "user", id, { role: a.role });
   return { id };
-});
+}, { confirm: true });
 define("users.update", OWNER, z.object({ id: zId, display_name: zText(80).min(1), role: zRole, is_active: zBool, password: zPassword.nullish() }), (ctx, a) => {
   const u = ctx.db.get<User>("select id, role from users where id = ?", a.id);
   if (!u) throw new AppError("User not found.", "not_found");
   if (u.role === "owner") throw new AppError("The owner account cannot be changed here.", "forbidden");
   ctx.db.run("update users set display_name = ?, role = ?, is_active = ? where id = ?", a.display_name, a.role, a.is_active, a.id);
   if (a.password) ctx.db.run("update users set password_hash = ? where id = ?", hashPassword(a.password), a.id);
-  if (!a.is_active || a.password) ctx.core.endSessionsOf(a.id);
+  if (!a.is_active || a.password) { removePin(ctx, a.id); ctx.core.endSessionsOf(a.id); }
   audit(ctx, "user.update", "user", a.id, { role: a.role, is_active: a.is_active, password_reset: !!a.password });
-});
+}, { confirm: true });
 
 define("audit.list", OWNER, z.object({ limit: z.number().int().min(1).max(500).default(200) }), (ctx, a) =>
   ctx.db.all("select a.*, u.display_name as user_name from audit_log a left join users u on u.id = a.user_id order by a.id desc limit ?", a.limit));

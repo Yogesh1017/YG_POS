@@ -370,4 +370,9 @@ alter table sales add column customer_pan text;
      and purchases still write their movements, so setting this to 1 brings the stock screens back with nothing lost. */ `
 alter table settings add column track_stock integer not null default 0 check (track_stock in (0, 1));
 `,
+  /* 7 — quick sign-in with a PIN a user chooses. Wrong tries are kept here, so closing the app does not clear them */ `
+alter table users add column pin_hash text;
+alter table users add column pin_fails integer not null default 0 check (pin_fails >= 0);
+alter table users add column pin_until text;
+`,
 ];

@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Page } from "@/components/app-shell";
 import { BusinessFields, businessDefaults, businessPayload, useBusinessForm } from "@/components/business-form";
-import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, cn, td, th } from "@/components/ui";
+import { Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, ErrorNote, Field, Input, PageHeader, PinInput, Select, Spinner, cn, td, th } from "@/components/ui";
 import { api, errorText, formatDateTime, setToken, useApi } from "@/lib/api";
 import { formatINR } from "@/lib/money";
 import { desktop } from "@/lib/print";
@@ -98,7 +98,7 @@ function UsersTab() {
         </form>
       </Card>
       <ConfirmDialog open={!!resetting} title={`New password for ${resetting?.display_name ?? ""}`} confirmLabel="Set password" reasonLabel="New password (at least 6 characters)" onClose={() => setResetting(null)}
-        message="They will be signed out and must use the new password." onConfirm={async (pw) => { await update(resetting!, { password: pw }); setResetting(null); }} />
+        message="They will be signed out and must use the new password. If they had a PIN, they set it again." onConfirm={async (pw) => { await update(resetting!, { password: pw }); setResetting(null); }} />
     </div>
   );
 }
@@ -245,6 +245,43 @@ function BackupTab() {
   );
 }
 
+/** A 4-digit PIN for signing in quickly. Everyone sets their own, with their password. */
+function PinForm() {
+  const status = useApi<{ set: boolean }>("auth.pinStatus");
+  const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (value: string | null) => {
+    if (value !== null && value.length !== 4) return setError("The PIN is 4 digits.");
+    if (value !== null && value !== again) return setError("The two PINs are not the same.");
+    setError("");
+    setBusy(true);
+    try {
+      await api("auth.setPin", { password, pin: value });
+      setPassword(""); setPin(""); setAgain("");
+      toast.success(value === null ? "PIN removed. Sign in with your password." : "PIN saved. Use it the next time you sign in.");
+      await status.reload();
+    } catch (err) { setError(errorText(err)); }
+    finally { setBusy(false); }
+  };
+  if (!status.data) return null;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void save(pin); }} noValidate className="max-w-md space-y-3 border-t border-border pt-5">
+      <div><h2 className="text-sm font-semibold">Sign-in PIN {status.data.set && <Badge tone="success">On</Badge>}</h2>
+        <p className="mt-1 text-sm text-muted">4 digits to sign in with, in place of the username and password. Your password still works.</p></div>
+      <div className="grid grid-cols-3 items-end gap-3">
+        <Field label="Your password">{(p) => <Input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
+        <Field label="New PIN">{(p) => <PinInput {...p} value={pin} onChange={setPin} />}</Field>
+        <Field label="New PIN again">{(p) => <PinInput {...p} value={again} onChange={setAgain} />}</Field>
+      </div>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <div className="flex gap-2"><Button type="submit" variant="primary" loading={busy}>{status.data.set ? "Change PIN" : "Set PIN"}</Button>{status.data.set && <Button disabled={busy} onClick={() => void save(null)}>Remove PIN</Button>}</div>
+    </form>
+  );
+}
+
 function AccountTab() {
   const { user } = useShop();
   const { signOut } = useSession();
@@ -268,6 +305,7 @@ function AccountTab() {
         <Field label="New password">{(p) => <Input {...p} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}</Field>
         <div><Button type="submit" loading={busy}>Change password</Button></div>
       </form>
+      <PinForm />
       <Button variant="ghost" onClick={() => void signOut()}>Sign out</Button>
       {version && <p className="text-xs text-muted">YG POS version {version}</p>}
     </Card>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added in 1.4.1
+- **Sign in with a 4-digit PIN.** Each person sets their own in Settings → My account, with their password. The sign-in page then shows their name and the PIN box; the username and password still work. Easy PINs (1234, 0000, years, the end of the shop's phone number) are refused. After 5 wrong tries in a row there is a wait of 1 minute, then 5, 15, 30 and 60; after 10 the PIN is off until the password is used. Closing the app does not clear this.
+- After a PIN sign-in, changing business settings or users and restoring a backup ask for the password. Setting or changing a PIN or a password always does.
+- A wrong current password when changing the password no longer signs you out.
+
+## 1.4.0 (not released)
+
 ### Added
 - **Add from Excel** (Products): add many products at once from an .xlsx or CSV sheet with Brand, Product name, Pack size, HSN code, MRP, Selling price and GST %. The list is checked and shown before anything is saved; duplicates are skipped. Only the product name is needed in the sheet.
 - A new product starts with the HSN code of ice cream (21050000), in the form and in a sheet without codes. It can be changed.

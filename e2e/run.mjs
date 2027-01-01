@@ -755,6 +755,61 @@ await step("no stock counts: nothing on any page asks for, shows or warns about 
   expect(Number(one("select count(*) from stock_batches where expiry_date is not null")) >= 2, "what was recorded before is still there");
 });
 
+await step("PIN: set with the password, easy ones refused; it signs in from the keyboard, and owner steps still ask for the password", async () => {
+  await nav("Settings");
+  await page.getByRole("tab", { name: "My account" }).click();
+  const fill = async (pw, pin, again = pin) => { await L("Your password").fill(pw); await L("New PIN").fill(pin); await L("New PIN again").fill(again); await page.getByRole("button", { name: /^(Set|Change) PIN$/ }).click(); };
+  await fill("owner-pass", "1234");
+  await page.getByText("too easy to guess").waitFor();
+  await fill("owner-pass", "4907", "4908");
+  await page.getByText("The two PINs are not the same.").waitFor();
+  await fill("not-it", "4907");
+  await page.getByText("That password is not correct.").waitFor();
+  await fill("owner-pass", "4907");
+  await toast("PIN saved");
+  await page.getByText("On", { exact: true }).waitFor();
+  await shot("pin-settings");
+
+  await signOut();
+  await page.getByRole("heading", { name: "Hello, Yogesh" }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === "pin");
+  await shot("login-pin");
+  await page.keyboard.type("5551");
+  await page.getByText("Wrong PIN. Try again.").waitFor();
+  eq(await L("4-digit PIN").inputValue(), "", "the box is ready for another try");
+  await page.keyboard.type("4907");                               // no Enter needed
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+
+  await nav("Settings");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await dialog().getByText("This step needs your password too.").waitFor();
+  await L("Your password", dialog()).fill("4907");
+  await page.keyboard.press("Enter");
+  await dialog().getByText("That password is not correct.").waitFor();
+  await L("Your password", dialog()).fill("owner-pass");
+  await page.keyboard.press("Enter");
+  await toast("Settings saved");
+
+  await signOut();                                                // a second person with a PIN: pick the name
+  await page.getByRole("button", { name: "Use username and password" }).click();
+  await L("Username").fill("sunil");
+  await L("Password").fill("cashier-pass");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+  await nav("Settings");
+  await page.getByRole("tab", { name: "My account" }).click();
+  await fill("cashier-pass", "8361");
+  await toast("PIN saved");
+  await signOut();
+  await page.getByRole("heading", { name: "Who is signing in?" }).waitFor();
+  eq(await page.getByRole("button", { name: "Sunil" }).getAttribute("aria-pressed"), "true", "the last person is picked");
+  await page.getByRole("button", { name: "Yogesh" }).click();
+  await shot("login-pin-two");
+  await page.keyboard.type("4907");
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+  await page.getByText("Yogesh · owner").first().waitFor();
+});
+
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {
   eq(one(`select count(*) from products p where (select coalesce(sum(qty_m),0) from stock_batches where product_id = p.id) - p.shortfall_m <> (select coalesce(sum(qty_m),0) from stock_movements where product_id = p.id)`), 0, "stock drift");
   eq(one("select count(*) from stock_batches where qty_m < 0 or qty_m % 1000 <> 0"), 0, "negative or fractional batches");

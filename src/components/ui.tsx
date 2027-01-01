@@ -44,6 +44,10 @@ const fieldBase =
 export function Input({ className, ...rest }: ComponentProps<"input">) {
   return <input className={cn(fieldBase, className)} {...rest} />;
 }
+/** Box for a 4-digit PIN: digits only, never shown. */
+export function PinInput({ value, onChange, className, ...rest }: Omit<ComponentProps<"input">, "value" | "onChange"> & { value: string; onChange: (pin: string) => void }) {
+  return <input type="password" inputMode="numeric" autoComplete="off" maxLength={4} className={cn(fieldBase, "num", className)} value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))} {...rest} />;
+}
 /** Keeps only the letters and digits of a GSTIN, in capitals. Spaces, dashes and stray characters from pasting are dropped. */
 export const cleanGstin = (text: string): string => text.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15);
 

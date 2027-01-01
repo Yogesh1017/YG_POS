@@ -9,7 +9,7 @@ are enforced. See [ARCHITECTURE.md](ARCHITECTURE.md#numbers) for how money and q
 | --- | --- |
 | `settings` | One row: business profile, GSTIN and state, invoice prefix, round-off, invoice texts, recovery-key hash |
 | `config` | Per-computer preferences: printers, second backup folder, last backup times |
-| `users` | Username, name, role (`owner` / `manager` / `cashier`), password hash, active flag |
+| `users` | Username, name, role (`owner` / `manager` / `cashier`), password hash, active flag; PIN hash, wrong PINs in a row and until when to wait |
 | `doc_counters` | Last number issued per series (`invoice`, `credit_note`) and financial year |
 | `brands`, `categories` | Names |
 | `products` | Name, brand, category, flavour, pack size, SKU, barcode, HSN, MRP, GST rate (or that it is still to be set), rate-includes-GST flag, **base unit**, counted or weighed, expiry tracking, low-stock level, latest cost, shortfall |

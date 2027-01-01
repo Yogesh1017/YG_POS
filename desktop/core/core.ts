@@ -7,20 +7,23 @@ import { AppError, localDate } from "./util";
 
 export type Role = "owner" | "manager" | "cashier";
 export interface User { id: number; username: string; display_name: string; role: Role }
-export interface Ctx { db: Db; user: User; now: Date; today: string; core: Core }
+export interface Ctx { db: Db; user: User; now: Date; today: string; core: Core; token: string | null }
 
 type Access = Role[] | "public";
-interface Handler { access: Access; input: ZodType; fn: (ctx: Ctx, input: never) => unknown; tx: boolean }
+interface Handler { access: Access; input: ZodType; fn: (ctx: Ctx, input: never) => unknown; tx: boolean; confirm: boolean }
 const handlers = new Map<string, Handler>();
 
 export const ANYONE: Role[] = ["owner", "manager", "cashier"];
 export const MANAGERS: Role[] = ["owner", "manager"];
 export const OWNER: Role[] = ["owner"];
 
-/** Register an API method. Every method validates its input and runs inside one database transaction. */
-export function define<S extends ZodType>(name: string, access: Access, input: S, fn: (ctx: Ctx, input: z.output<S>) => unknown, opts: { tx?: boolean } = {}): void {
+/**
+ * Register an API method. Every method validates its input and runs inside one database transaction.
+ * `confirm`: after a sign-in with a PIN, the password is asked for first.
+ */
+export function define<S extends ZodType>(name: string, access: Access, input: S, fn: (ctx: Ctx, input: z.output<S>) => unknown, opts: { tx?: boolean; confirm?: boolean } = {}): void {
   if (handlers.has(name)) throw new Error(`duplicate method ${name}`);
-  handlers.set(name, { access, input, fn: fn as Handler["fn"], tx: opts.tx ?? true });
+  handlers.set(name, { access, input, fn: fn as Handler["fn"], tx: opts.tx ?? true, confirm: opts.confirm ?? false });
 }
 
 // ------------------------------------------------------------------ passwords
@@ -79,7 +82,8 @@ export class Core {
   readonly dataDir: string;
   readonly dbFile: string;
   readonly clock: () => Date;
-  private sessions = new Map<string, { userId: number; expires: number }>();
+  /** `confirmed`: until when the password counts as given. Always, after signing in with it. */
+  private sessions = new Map<string, { userId: number; expires: number; confirmed: number }>();
   private failures = new Map<string, { count: number; until: number }>();
 
   constructor(readonly opts: CoreOptions) {
@@ -118,10 +122,14 @@ export class Core {
   }
 
   // ---------------------------------------------------------------- sessions
-  startSession(userId: number): string {
+  startSession(userId: number, by: "password" | "pin" = "password"): string {
     const token = randomBytes(24).toString("hex");
-    this.sessions.set(token, { userId, expires: Date.now() + 16 * 3600_000 });
+    this.sessions.set(token, { userId, expires: Date.now() + 16 * 3600_000, confirmed: by === "pin" ? 0 : Infinity });
     return token;
+  }
+  confirmSession(token: string | null): void {
+    const s = token ? this.sessions.get(token) : undefined;
+    if (s) s.confirmed = Math.max(s.confirmed, Date.now() + 10 * 60_000);
   }
   endSession(token: string | null): void {
     if (token) this.sessions.delete(token);
@@ -139,9 +147,9 @@ export class Core {
   }
 
   /** Too many wrong passwords for one username: make them wait. */
-  checkLockout(username: string): void {
+  checkLockout(username: string, code: "auth" | "invalid" = "auth"): void {
     const f = this.failures.get(username.toLowerCase());
-    if (f && f.until > Date.now()) throw new AppError(`Too many wrong attempts. Wait ${Math.ceil((f.until - Date.now()) / 1000)} seconds and try again.`, "auth");
+    if (f && f.until > Date.now()) throw new AppError(`Too many wrong attempts. Wait ${Math.ceil((f.until - Date.now()) / 1000)} seconds and try again.`, code);
   }
   noteLogin(username: string, ok: boolean): void {
     const key = username.toLowerCase();
@@ -168,6 +176,7 @@ export class Core {
         const u = this.userFor(token);
         if (!u) throw new AppError("Please sign in again.", "auth");
         if (!h.access.includes(u.role)) throw new AppError("You do not have permission to do that.", "forbidden");
+        if (h.confirm && this.sessions.get(token!)!.confirmed < Date.now()) throw new AppError("Type your password to do this.", "needs_password");
         user = u;
       }
       const parsed = h.input.safeParse(args ?? {});
@@ -176,7 +185,7 @@ export class Core {
         throw new AppError(first.path.length ? `${first.path.join(".")}: ${first.message}` : first.message, "invalid");
       }
       const now = this.clock();
-      const ctx: Ctx = { db: this.db, user, now, today: localDate(now), core: this };
+      const ctx: Ctx = { db: this.db, user, now, today: localDate(now), core: this, token };
       // Backup and restore work on the database file itself and cannot run inside a transaction.
       const data = h.tx ? this.db.tx(() => h.fn(ctx, parsed.data as never)) : h.fn(ctx, parsed.data as never);
       return { ok: true, data: data === undefined ? null : data };

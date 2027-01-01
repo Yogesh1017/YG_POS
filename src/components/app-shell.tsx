@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, HardDriveDownload, LayoutDashboard, LogOut, Menu, Moon, Package, ReceiptText, ScrollText, Settings, Sun, Truck, Users, Wallet, X, Factory } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { cn } from "@/components/ui";
-import { useApi } from "@/lib/api";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Dialog, Field, Input, cn } from "@/components/ui";
+import { api, errorText, onPasswordNeeded, useApi } from "@/lib/api";
 import { useSession, useShop } from "@/lib/session";
 import type { Role } from "@/lib/types";
 
@@ -48,6 +48,33 @@ function ThemeToggle() {
     <button onClick={toggle} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-surface-2">
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />} {dark ? "Light theme" : "Dark theme"}
     </button>
+  );
+}
+
+/** Asks for the password when someone who signed in with a PIN does one of the riskier owner steps. */
+function PasswordBox() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const answer = useRef<((ok: boolean) => void) | null>(null);
+  useEffect(() => {
+    onPasswordNeeded(() => new Promise((resolve) => { answer.current?.(false); answer.current = resolve; setPassword(""); setError(""); setOpen(true); }));
+    return () => { onPasswordNeeded(null); answer.current?.(false); };
+  }, []);
+  const done = (ok: boolean) => { setOpen(false); answer.current?.(ok); answer.current = null; };
+  return (
+    <Dialog open={open} onClose={() => done(false)} title="Type your password">
+      <form className="space-y-4" noValidate onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try { await api("auth.confirm", { password }); done(true); } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
+      }}>
+        <p className="text-sm text-muted">You signed in with your PIN. This step needs your password too.</p>
+        <Field label="Your password" error={error || undefined}>{(p) => <Input {...p} type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
+        <div className="flex justify-end gap-2"><Button onClick={() => done(false)}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Continue</Button></div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -108,6 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <PasswordBox />
       </div>
     </div>
   );

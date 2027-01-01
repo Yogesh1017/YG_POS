@@ -129,6 +129,11 @@ try {
   const last = sales.at(-1).invoice_no.split("/");
   expect(next.invoice_no === [...last.slice(0, 2), Number(last[2]) + 1].join("/"), `numbers go on: ${sales.at(-1).invoice_no}, then ${next.invoice_no}`);
   expect(next.cgst_total === next.sgst_total, "the new bill has equal halves");
+  await rpc("auth.setPin", { password: "owner-pass", pin: "4907" });
+  const [who] = await rpc("auth.pinUsers");
+  token = (await rpc("auth.pinLogin", { user_id: who.id, pin: "4907" })).token;
+  same(await Promise.all(sales.map((s) => rpc("sales.get", { id: s.id }))), billsNow, "a PIN sign-in sees the same bills");
+  ok("a PIN can be set after the update, and signs in");
   ok(`bill numbers go on: ${sales.at(-1).invoice_no}, then ${next.invoice_no}`);
 
   if (page) {

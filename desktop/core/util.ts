@@ -3,7 +3,7 @@ import { isValidGstin } from "../../src/lib/gst";
 
 /** An error whose message is meant for the person using the app. */
 export class AppError extends Error {
-  constructor(message: string, readonly code: "invalid" | "forbidden" | "not_found" | "conflict" | "auth" | "needs_approval" = "invalid", readonly data?: unknown) {
+  constructor(message: string, readonly code: "invalid" | "forbidden" | "not_found" | "conflict" | "auth" | "needs_approval" | "needs_password" = "invalid", readonly data?: unknown) {
     super(message);
   }
 }

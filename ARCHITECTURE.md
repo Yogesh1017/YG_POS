@@ -126,10 +126,13 @@ product rather than driving a batch negative. The next stock-in settles the shor
 | Manual rates; approve credit-limit excess | ✓ | ✓ | with an approver |
 | Products, stock, purchases, suppliers, expenses; cancel invoices; returns; reports; customer rates, limits, opening balances | ✓ | ✓ | |
 | Take a backup | ✓ | ✓ | |
-| Business settings, users, restore a backup, audit log | ✓ | | |
+| Business settings, users, restore a backup, audit log (after a PIN sign-in, the password is asked for first, except for the log) | ✓ | | |
 
 Passwords are stored as salted scrypt hashes. Five wrong passwords for a username lock it for a
 minute. Sessions end when the app closes.
+
+A 4-digit sign-in PIN is stored the same way, mixed first with a random key (`pin.key` beside the database, never in a
+backup), so a PIN cannot be worked out from a backup. Wrong tries are counted in the database: `desktop/core/pin.ts`.
 
 ## Backup and recovery
 

@@ -201,4 +201,4 @@ define("backup.restore", OWNER, z.object({ file: z.string().min(1) }), (ctx, a) 
   const info = restoreBackup(ctx.core, a.file);
   audit({ db: ctx.core.db, user: ctx.user, now: ctx.now }, "backup.restore", null, null, { name: info.name, last_invoice: info.last_invoice });
   return info;
-}, { tx: false });
+}, { tx: false, confirm: true });
