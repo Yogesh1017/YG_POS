@@ -21,13 +21,13 @@ export function Button({ variant = "secondary", size = "md", loading, className,
       disabled={disabled || loading}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors select-none disabled:opacity-50",
-        size === "sm" && "h-8 px-2.5 text-sm",
-        size === "md" && "h-10 px-4 text-sm",
-        size === "lg" && "h-12 px-5 text-base",
+        size === "sm" && "h-9 px-2.5 text-sm",
+        size === "md" && "h-11 px-4 text-sm",
+        size === "lg" && "h-14 px-5 text-xl font-semibold",
         variant === "primary" && "bg-primary text-primary-fg hover:bg-primary-hover",
-        variant === "secondary" && "border border-border bg-surface hover:bg-surface-2",
+        variant === "secondary" && "border border-field bg-surface hover:bg-surface-2",
         variant === "ghost" && "hover:bg-surface-2",
-        variant === "danger" && "bg-danger text-white hover:opacity-90",
+        variant === "danger" && "bg-danger text-white dark:text-[#33091a] hover:opacity-90",
         className,
       )}
       {...rest}
@@ -39,7 +39,7 @@ export function Button({ variant = "secondary", size = "md", loading, className,
 }
 
 const fieldBase =
-  "h-10 w-full rounded-md border border-border bg-surface px-3 text-sm placeholder:text-muted/70 disabled:opacity-60 aria-[invalid=true]:border-danger";
+  "h-11 w-full rounded-md border border-field bg-surface px-3 text-sm placeholder:text-muted disabled:opacity-60 aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...rest }: ComponentProps<"input">) {
   return <input className={cn(fieldBase, className)} {...rest} />;
@@ -56,7 +56,7 @@ export function GstinInput({ value, onChange, className, ...rest }: Omit<Compone
   return (
     <div className="relative">
       <input className={cn(fieldBase, "num pr-14 uppercase", className)} autoComplete="off" spellCheck={false} value={value} onChange={(e) => onChange(cleanGstin(e.target.value))} {...rest} />
-      <span aria-hidden className={cn("num pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs", value.length === 15 ? "text-primary" : "text-muted")}>{value.length}/15</span>
+      <span aria-hidden className={cn("num pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs", value.length === 15 ? "text-good" : "text-muted")}>{value.length}/15</span>
     </div>
   );
 }
@@ -119,7 +119,7 @@ export function Dialog({ open, onClose, title, children, footer, wide }: {
     >
       <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-border px-5 py-3.5">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="text-xl font-bold">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-muted hover:bg-surface-2"><X className="size-4" /></button>
         </header>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
@@ -133,8 +133,8 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "succ
   return (
     <span className={cn(
       "inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium",
-      tone === "neutral" && "bg-surface-2 text-muted",
-      tone === "success" && "bg-primary-soft text-primary",
+      tone === "neutral" && "bg-surface-2 text-text",
+      tone === "success" && "bg-good-soft text-good",
       tone === "warn" && "bg-warn-soft text-warn",
       tone === "danger" && "bg-danger-soft text-danger",
     )}>{children}</span>
@@ -177,7 +177,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-bold">{title}</h1>
         {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -185,7 +185,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
-export const th = "px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted whitespace-nowrap";
+export const th = "px-3 py-2.5 text-left text-sm font-semibold text-text whitespace-nowrap";
 export const td = "px-3 py-2.5 align-middle";
 
 /** Ask for confirmation (optionally with a required typed reason) before a destructive action. */

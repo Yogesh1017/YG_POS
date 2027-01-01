@@ -4,6 +4,10 @@ import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/600.css";
+import "@fontsource/anek-latin/400.css";
+import "@fontsource/anek-latin/500.css";
+import "@fontsource/anek-latin/600.css";
+import "@fontsource/anek-latin/700.css";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
@@ -12,7 +16,7 @@ export const metadata: Metadata = {
   description: "Wholesale billing",
 };
 export const viewport: Viewport = {
-  themeColor: "#14532d",
+  themeColor: "#3a1c13",
   width: "device-width",
   initialScale: 1,
 };

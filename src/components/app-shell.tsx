@@ -8,6 +8,9 @@ import { api, errorText, onPasswordNeeded, useApi } from "@/lib/api";
 import { useSession, useShop } from "@/lib/session";
 import type { Role } from "@/lib/types";
 
+/** A name typed all in capitals for the printed bill reads easier on screen with only its first letters in capitals. */
+export const screenName = (name: string): string => (name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s.(&-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : name);
+
 const ALL: Role[] = ["owner", "manager", "cashier"], MGR: Role[] = ["owner", "manager"];
 const NAV: { href: string; label: string; icon: typeof Package; roles: Role[]; key?: string }[] = [
   { href: "/billing/", label: "New invoice", icon: ScrollText, roles: ALL, key: "F1" },
@@ -29,7 +32,7 @@ function BackupBadge() {
   const { data } = useApi<{ warning: string | null }>("backup.status");
   if (!data) return null;
   return (
-    <Link href="/settings/?tab=backup" title={data.warning ?? "Backups are up to date"} className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-surface-2", data.warning ? "text-warn" : "text-muted")}>
+    <Link href="/settings/?tab=backup" title={data.warning ?? "Backups are up to date"} className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-side-hover", data.warning ? "text-mango" : "text-side-muted")}>
       <HardDriveDownload className="size-4 shrink-0" aria-hidden /> {data.warning ? "Backup needs attention" : "Backups OK"}
     </Link>
   );
@@ -45,7 +48,7 @@ function ThemeToggle() {
     setDark(next);
   };
   return (
-    <button onClick={toggle} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-surface-2">
+    <button onClick={toggle} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-side-muted hover:bg-side-hover">
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />} {dark ? "Light theme" : "Dark theme"}
     </button>
   );
@@ -93,24 +96,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebar = (
     <>
       <div className="px-4 pt-4 pb-3">
-        <div className="truncate font-semibold tracking-tight">{settings.business_name}</div>
-        <div className="truncate text-xs text-muted">{user.display_name} · {role}</div>
+        <div className="text-2xl leading-7 font-bold text-balance">{screenName(settings.business_name)}</div>
+        <div className="mt-1 truncate text-sm text-side-muted">{user.display_name} · {role}</div>
         {process.env.NEXT_PUBLIC_YGPOS_TEST === "1" && <div className="mt-2 rounded-md bg-warn-soft px-2 py-1 text-xs font-medium text-warn">Test copy. Nothing here reaches the shop&apos;s POS.</div>}
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2" aria-label="Main">
         {NAV.filter((n) => n.roles.includes(role)).map((n) => (
           <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined} className={cn(
-            "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium",
-            isActive(n.href) ? "bg-primary text-primary-fg" : "text-text hover:bg-surface-2",
+            "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-base font-medium",
+            isActive(n.href) ? "bg-mango font-semibold text-mango-fg" : "hover:bg-side-hover",
           )}>
             <n.icon className="size-4" aria-hidden /> {n.label}{stock && n.href === "/products/" && " & stock"}
           </Link>
         ))}
       </nav>
-      <div className="space-y-0.5 border-t border-border p-2">
+      <div className="space-y-0.5 border-t border-side-hover p-2">
         {canManage && <BackupBadge />}
         <ThemeToggle />
-        <button onClick={() => void signOut()} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-surface-2">
+        <button onClick={() => void signOut()} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-side-muted hover:bg-side-hover">
           <LogOut className="size-4" /> Sign out
         </button>
       </div>
@@ -119,17 +122,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-dvh">
-      <aside className="hidden w-52 shrink-0 flex-col border-r border-border bg-surface lg:flex">{sidebar}</aside>
+      <aside className="hidden w-56 shrink-0 flex-col bg-side text-side-text lg:flex">{sidebar}</aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-border bg-surface px-3 py-2 lg:hidden">
           <button onClick={() => setMenuOpen(true)} aria-label="Open menu" className="rounded-md p-2 hover:bg-surface-2"><Menu className="size-5" /></button>
-          <span className="truncate font-semibold">{settings.business_name}</span>
+          <span className="truncate text-lg font-bold">{screenName(settings.business_name)}</span>
         </header>
         {menuOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <div className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
-            <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-surface shadow-xl">
-              <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="absolute top-3 right-3 rounded-md p-1.5 hover:bg-surface-2"><X className="size-4" /></button>
+            <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-side text-side-text shadow-xl">
+              <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="absolute top-3 right-3 rounded-md p-1.5 hover:bg-side-hover"><X className="size-4" /></button>
               {sidebar}
             </aside>
           </div>
@@ -151,5 +154,5 @@ export function ManagersOnly({ children }: { children: ReactNode }) {
 }
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-6xl p-4 lg:p-6", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-7xl p-4 lg:p-6", className)}>{children}</div>;
 }

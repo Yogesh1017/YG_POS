@@ -174,10 +174,10 @@ export default function BillingPage() {
   return (
     <div className="flex h-full flex-col">
       {/* ---------------- customer + product entry */}
-      <div className="grid gap-3 border-b border-border bg-surface p-3 lg:grid-cols-[22rem_1fr]">
+      <div className="grid gap-3 border-b border-border bg-surface p-3 lg:grid-cols-[24rem_1fr]">
         <div>
           {customer ? (
-            <div className="flex h-10 items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 text-sm">
+            <div className="flex h-12 items-center justify-between gap-2 rounded-md bg-good-soft px-3 text-lg">
               <span className="min-w-0 truncate"><span className="font-semibold">{customer.name}</span>{customer.phone && <span className="num text-muted"> · {customer.phone}</span>}</span>
               <button aria-label="Change customer" title="Change customer (F3)" onClick={() => { focusNext.current = "customer"; patch({ customerId: null, payTouched: false }); }} className="rounded p-1 text-muted hover:bg-surface"><X className="size-4" /></button>
             </div>
@@ -215,8 +215,8 @@ export default function BillingPage() {
             <p className="mt-3 text-xs">F2 products · F3 customer · F9 save · Tab moves between quantity, rate and discount</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 border-b border-border bg-surface-2 text-xs text-muted uppercase">
+          <table className="w-full bg-surface text-base">
+            <thead className="sticky top-0 z-10 bg-primary-soft text-sm [&_th]:font-semibold">
               <tr>
                 <th className="w-8 px-2 py-2 text-left">#</th><th className="px-2 py-2 text-left">Product</th><th className="w-32 px-2 py-2 text-left">Unit</th>
                 <th className="w-24 px-2 py-2 text-right">Qty</th><th className="w-32 px-2 py-2 text-right">Rate ₹</th><th className="w-24 px-2 py-2 text-right">Disc ₹</th>
@@ -231,37 +231,37 @@ export default function BillingPage() {
                   <tr key={l.r.key} className={cn(l.error && "bg-danger-soft/40")}>
                     <td className="num px-2 py-1.5 text-muted">{i + 1}</td>
                     <td className="px-2 py-1.5">
-                      <div className="font-medium">{l.product ? productLabel(l.product) : "Unknown product"}</div>
+                      <div className="text-lg leading-6 font-semibold">{l.product ? productLabel(l.product) : "Unknown product"}</div>
                       <div className="num text-xs text-muted">
                         {l.unit && l.baseM > 0 && l.unit.factor_m !== 1000 && <span>= {formatQtyM(l.baseM)} {l.product!.base_unit}{l.error && " · "}</span>}
                         {l.error && <span className="text-danger">{l.error}</span>}
                       </div>
                     </td>
                     <td className="px-2 py-1.5">
-                      <Select aria-label={`Unit for line ${i + 1}`} className="h-9" value={l.r.unitId} onChange={(e) => patchRow(l.r.key, { unitId: Number(e.target.value), rate: null })}>
+                      <Select aria-label={`Unit for line ${i + 1}`} value={l.r.unitId} onChange={(e) => patchRow(l.r.key, { unitId: Number(e.target.value), rate: null })}>
                         {(l.product?.units ?? []).filter((u: Unit) => u.is_active || u.id === l.r.unitId).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                       </Select>
                     </td>
                     <td className="px-2 py-1.5">
                       <Input ref={(el) => { if (el) qtyRefs.current.set(l.r.key, el); else qtyRefs.current.delete(l.r.key); }} aria-label={`Quantity for line ${i + 1}`} inputMode="decimal"
-                        className="num h-9 text-right" value={l.r.qty} onFocus={(e) => e.target.select()} onChange={(e) => patchRow(l.r.key, { qty: e.target.value })}
+                        className="num h-11 border-2 border-primary text-right text-xl font-bold" value={l.r.qty} onFocus={(e) => e.target.select()} onChange={(e) => patchRow(l.r.key, { qty: e.target.value })}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchRef.current?.focus(); } }} />
                     </td>
                     <td className="px-2 py-1.5">
-                      <Input aria-label={`Rate for line ${i + 1}`} inputMode="decimal" className={cn("num h-9 text-right", l.manual && "border-warn")} onFocus={(e) => e.target.select()}
+                      <Input aria-label={`Rate for line ${i + 1}`} inputMode="decimal" className={cn("num h-11 text-right text-lg", l.manual && "border-warn")} onFocus={(e) => e.target.select()}
                         placeholder="Rate" value={l.r.rate ?? (l.rate === 0 ? "" : paiseToDecimal(l.rate))} onChange={(e) => patchRow(l.r.key, { rate: e.target.value })}
                         onBlur={() => { if (l.r.rate !== null && !l.manual) patchRow(l.r.key, { rate: null }); }}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchRef.current?.focus(); } }} />
-                      <div className="mt-0.5 flex justify-end gap-1 text-[11px] text-muted">
+                      <div className="mt-0.5 flex justify-end gap-1 text-sm text-muted">
                         {l.manual && l.rulePrice > 0 ? <button className="text-warn underline" onClick={() => patchRow(l.r.key, { rate: null })} title="Back to the normal rate">Manual · reset to {formatPaise(l.rulePrice)}</button> : l.source !== "list" && <span className="text-primary">{SOURCE_LABEL[l.source]}</span>}
                         {last && !l.manual && last.unit_price !== l.rate && <span title={`Last sold on ${formatDate(last.sold_on)}`}>last {formatPaise(last.unit_price)}</span>}
                       </div>
                     </td>
                     <td className="px-2 py-1.5 align-top">
-                      <Input aria-label={`Discount for line ${i + 1}`} inputMode="decimal" placeholder="0" className="num h-9 text-right" value={l.r.disc} onFocus={(e) => e.target.select()} onChange={(e) => patchRow(l.r.key, { disc: e.target.value })}
+                      <Input aria-label={`Discount for line ${i + 1}`} inputMode="decimal" placeholder="0" className="num h-11 text-right text-lg" value={l.r.disc} onFocus={(e) => e.target.select()} onChange={(e) => patchRow(l.r.key, { disc: e.target.value })}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchRef.current?.focus(); } }} />
                     </td>
-                    <td className="num px-2 py-1.5 text-right align-top font-semibold leading-9">{formatPaise(amount)}</td>
+                    <td className="num px-2 py-1.5 text-right align-top text-xl leading-11 font-bold">{formatPaise(amount)}</td>
                     <td className="px-1 py-1.5 align-top"><button tabIndex={-1} aria-label={`Remove line ${i + 1}`} onClick={() => setDraft((d) => ({ ...d, rows: d.rows.filter((r) => r.key !== l.r.key) }))} className="rounded-md p-2 text-muted hover:bg-danger-soft hover:text-danger"><Trash2 className="size-4" /></button></td>
                   </tr>
                 );
@@ -272,7 +272,7 @@ export default function BillingPage() {
       </div>
 
       {/* ---------------- totals and payment */}
-      <div className="grid gap-x-6 gap-y-3 border-t border-border bg-surface p-3 lg:grid-cols-[1fr_auto_18rem]">
+      <div className="grid gap-x-6 gap-y-3 border-t border-border bg-surface p-3 lg:grid-cols-[1fr_auto_20rem]">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="w-20 text-muted">Received</span>
@@ -321,9 +321,9 @@ export default function BillingPage() {
           {totals.roundOff !== 0 && <><dt className="text-muted">Round off</dt><dd className="text-right">{formatPaise(totals.roundOff)}</dd></>}
         </dl>
         <div className="flex flex-col justify-between gap-2">
-          <div className="text-right">
-            <div className="num text-3xl font-semibold tracking-tight" aria-label="Invoice total">{formatINR(totals.grand)}</div>
-            <div className="num text-sm text-muted">{due > 0 ? <>Balance due <b className="text-warn">{formatINR(due)}</b></> : due === 0 && totals.grand > 0 ? "Paid in full" : " "}</div>
+          <div className="rounded-lg bg-mango px-4 pt-3 pb-2 text-right text-mango-fg">
+            <div className="num text-5xl font-bold" aria-label="Invoice total">{formatINR(totals.grand)}</div>
+            <div className="num mt-1 text-base">{due > 0 ? <>Balance due <b>{formatINR(due)}</b></> : due === 0 && totals.grand > 0 ? "Paid in full" : " "}</div>
           </div>
           <div className="flex gap-2">
             <Button disabled={draft.rows.length === 0 && !customer} onClick={() => { if (draft.rows.length === 0 || window.confirm("Discard this invoice?")) reset(); }}>Clear</Button>

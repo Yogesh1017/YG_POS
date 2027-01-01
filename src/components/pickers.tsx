@@ -35,7 +35,7 @@ export function Combo<T>({ items, text, keyOf, render, onPick, placeholder, labe
   const pick = (it: T) => { onPick(it); setQ(""); setOpen(false); };
   return (
     <div ref={box} className={cn("relative", className)}>
-      <Input ref={inputRef} autoFocus={autoFocus} role="combobox" aria-expanded={open} aria-label={label} placeholder={placeholder} autoComplete="off" value={q}
+      <Input ref={inputRef} autoFocus={autoFocus} className="h-12 border-2 text-lg" role="combobox" aria-expanded={open} aria-label={label} placeholder={placeholder} autoComplete="off" value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setIndex((i) => Math.min(i + 1, matches.length - 1)); }

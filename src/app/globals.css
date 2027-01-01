@@ -3,39 +3,57 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f4f2ec;
-  --surface: #fffefb;
-  --surface-2: #ebe8df;
-  --border: #d9d5c8;
-  --text: #1c1b17;
-  --muted: #6a675d;
-  --primary: #14532d;
-  --primary-hover: #0f4424;
-  --primary-fg: #f6fbf5;
-  --primary-soft: #dcebdd;
-  --danger: #b42318;
-  --danger-soft: #fbe4e1;
-  --warn: #92500b;
-  --warn-soft: #fbecd0;
-  --ring: #1f7a45;
+  --bg: #fbf0ee;
+  --surface: #ffffff;
+  --surface-2: #f7e4e1;
+  --border: #e6cfca;
+  --field: #a08078;
+  --text: #2f1710;
+  --muted: #6b4a40;
+  --primary: #bf1f5b;
+  --primary-hover: #9c1548;
+  --primary-fg: #ffffff;
+  --primary-soft: #fbdde7;
+  --good: #3d6114;
+  --good-soft: #dcecc3;
+  --mango: #ffc44d;
+  --mango-fg: #2f1710;
+  --side: #3a1c13;
+  --side-hover: #54301f;
+  --side-text: #fff3e6;
+  --side-muted: #dcbfae;
+  --danger: #b02a0c;
+  --danger-soft: #fde3da;
+  --warn: #8a4700;
+  --warn-soft: #ffedc4;
+  --ring: #2f1710;
   color-scheme: light;
 }
 .dark {
-  --bg: #131412;
-  --surface: #1c1e1b;
-  --surface-2: #272a26;
-  --border: #363a34;
-  --text: #ecebe4;
-  --muted: #9c9b90;
-  --primary: #4ea66f;
-  --primary-hover: #5fb880;
-  --primary-fg: #0c1a11;
-  --primary-soft: #1f3526;
-  --danger: #f0776c;
-  --danger-soft: #3d1f1c;
-  --warn: #e5a94e;
-  --warn-soft: #3a2c14;
-  --ring: #6cc58c;
+  --bg: #1a0f0b;
+  --surface: #271712;
+  --surface-2: #38231b;
+  --border: #513529;
+  --field: #94725f;
+  --text: #fdf0e6;
+  --muted: #d0b3a3;
+  --primary: #ff8fb3;
+  --primary-hover: #ffaac6;
+  --primary-fg: #33091a;
+  --primary-soft: #552038;
+  --good: #b7d98a;
+  --good-soft: #2e3d1a;
+  --mango: #ffc44d;
+  --mango-fg: #2f1710;
+  --side: #120906;
+  --side-hover: #38231b;
+  --side-text: #fff3e6;
+  --side-muted: #cdb0a0;
+  --danger: #ff9a7c;
+  --danger-soft: #4c1e11;
+  --warn: #ffc76b;
+  --warn-soft: #452e0c;
+  --ring: #ffc44d;
   color-scheme: dark;
 }
 
@@ -55,8 +73,21 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-ring: var(--ring);
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-field: var(--field);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-mango: var(--mango);
+  --color-mango-fg: var(--mango-fg);
+  --color-side: var(--side);
+  --color-side-hover: var(--side-hover);
+  --color-side-text: var(--side-text);
+  --color-side-muted: var(--side-muted);
+  /* Larger than Tailwind's own sizes: this is read across a counter all day. */
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.0625rem;
+  --font-sans: "Anek Latin", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Anek Latin", ui-sans-serif, system-ui, sans-serif;
 }
 
 html, body { height: 100%; }
@@ -64,10 +95,10 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 button, [role="button"], a, select, label[for] { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
