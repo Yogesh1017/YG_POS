@@ -82,7 +82,7 @@ async function signIn(username, password) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
 }
-async function signOut() { await page.getByRole("button", { name: "Sign out" }).click(); await page.waitForURL("**/login/"); }
+async function signOut() { await page.getByRole("button", { name: "Sign out" }).first().click(); await page.waitForURL("**/login/"); }
 async function pickCustomer(text) { await L("Select customer").fill(text); await page.keyboard.press("Enter"); }
 async function addLine(search, qty) {
   await L("Search products").fill(search);
