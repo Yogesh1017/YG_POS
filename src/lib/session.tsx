@@ -46,10 +46,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const name = appName(shop);
-  useEffect(() => { document.title = name; }, [name]);
 
   const value = useMemo(() => ({ ...state, name, refresh: load, signIn, signOut }), [state, name, load, signIn, signOut]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}><title>{name}</title>{children}</Ctx.Provider>;
 }
 
 export function useSession(): SessionValue {
