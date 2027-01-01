@@ -198,7 +198,7 @@ export default function BillingPage() {
               </span>
             ) : (
               <label className="flex items-center gap-2">Cash sale — name on bill (optional)
-                <input value={draft.cashName} onChange={(e) => patch({ cashName: e.target.value })} maxLength={120} aria-label="Name on bill" className="h-6 flex-1 rounded border border-border bg-surface px-1.5 text-text" />
+                <input value={draft.cashName} onChange={(e) => patch({ cashName: e.target.value })} maxLength={120} aria-label="Name on bill" className="h-7 min-w-0 flex-1 rounded border border-field bg-surface px-1.5 text-text" />
               </label>
             )}
           </div>
@@ -272,7 +272,7 @@ export default function BillingPage() {
       </div>
 
       {/* ---------------- totals and payment */}
-      <div className="grid gap-x-6 gap-y-3 border-t border-border bg-surface p-3 lg:grid-cols-[1fr_auto_20rem]">
+      <div className="grid gap-x-4 gap-y-3 border-t border-border bg-surface p-3 lg:grid-cols-[minmax(0,1fr)_auto_17rem] xl:gap-x-6 xl:grid-cols-[minmax(0,1fr)_auto_22rem]">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="w-20 text-muted">Received</span>
@@ -314,15 +314,15 @@ export default function BillingPage() {
         <dl className="num grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-0.5 self-start text-sm">
           <dt className="text-muted">Items / gross</dt><dd className="text-right">{draft.rows.length} / {formatPaise(totals.gross)}</dd>
           <dt className="text-muted"><label htmlFor="bill-disc">Bill discount</label></dt>
-          <dd className="text-right"><input id="bill-disc" value={draft.billDisc} onChange={(e) => patch({ billDisc: e.target.value })} placeholder="₹ or %" inputMode="decimal" aria-invalid={billDisc === null} className="h-7 w-24 rounded border border-border bg-surface px-2 text-right aria-[invalid=true]:border-danger" /></dd>
+          <dd className="text-right"><input id="bill-disc" value={draft.billDisc} onChange={(e) => patch({ billDisc: e.target.value })} placeholder="₹ or %" inputMode="decimal" aria-invalid={billDisc === null} className="h-9 w-28 rounded-md border border-field bg-surface px-2 text-right placeholder:text-muted aria-[invalid=true]:border-danger" /></dd>
           {totals.discount > 0 && <><dt className="text-muted">Total discount</dt><dd className="text-right">−{formatPaise(totals.discount)}</dd></>}
           <dt className="text-muted">{gst ? "Taxable" : "Sub total"}</dt><dd className="text-right">{formatPaise(totals.taxable)}</dd>
           {gst && <><dt className="text-muted">{interstate ? "IGST" : "CGST + SGST"}</dt><dd className="text-right">{formatPaise(totals.tax)}</dd></>}
           {totals.roundOff !== 0 && <><dt className="text-muted">Round off</dt><dd className="text-right">{formatPaise(totals.roundOff)}</dd></>}
         </dl>
         <div className="flex flex-col justify-between gap-2">
-          <div className="rounded-lg bg-mango px-4 pt-3 pb-2 text-right text-mango-fg">
-            <div className="num text-5xl font-bold" aria-label="Invoice total">{formatINR(totals.grand)}</div>
+          <div className="rounded-lg bg-mango px-3 pt-3 pb-2 text-right xl:px-4 text-mango-fg">
+            <div className="num text-4xl font-bold whitespace-nowrap xl:text-[2.75rem] xl:leading-none" aria-label="Invoice total">{formatINR(totals.grand)}</div>
             <div className="num mt-1 text-base">{due > 0 ? <>Balance due <b>{formatINR(due)}</b></> : due === 0 && totals.grand > 0 ? "Paid in full" : " "}</div>
           </div>
           <div className="flex gap-2">
