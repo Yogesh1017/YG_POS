@@ -879,7 +879,10 @@ await step("looks: on the usual screen sizes, light and dark, nothing is cut off
   await page.getByRole("button", { name: "Use username and password" }).click();
   await inspect("sign-in page with the password");
   await page.setViewportSize({ width: 1440, height: 860 });
-  await signIn("yogesh", "owner-pass");
+  await L("Username").fill("yogesh");
+  await L("Password").fill("owner-pass");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
   expect(problems.size === 0, `${problems.size} places to fix\n${[...problems].join("\n")}`);
 });
 
