@@ -12,7 +12,6 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "YG POS",
   description: "Wholesale billing",
 };
 export const viewport: Viewport = {
