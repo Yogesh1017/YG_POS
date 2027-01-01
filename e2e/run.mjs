@@ -45,7 +45,7 @@ async function step(name, fn) {
   try { await fn(); passed += 1; console.log(`  ✓ ${name}`); }
   catch (e) {
     failures.push(name);
-    console.log(`  ✗ ${name}\n      ${String(e.message).split("\n").slice(0, 60).join("\n      ")}`);
+    console.log(`  ✗ ${name}\n      ${String(e.message).split("\n").slice(0, 8).join("\n      ")}`);
     if (shots && page) await page.screenshot({ path: path.join(shots, `FAIL.png`) }).catch(() => {});
   }
 }
@@ -867,12 +867,13 @@ await step("looks: on the usual screen sizes, light and dark, nothing is cut off
     await inspect(`add product, ${dark ? "dark" : "light"}`);
     await shot(`look-add-product${dark ? "-dark" : ""}`);
   }
+  for (const p of problems) console.log(`      ✗ ${p}`);
   await page.evaluate(() => { localStorage.setItem("ygpos-theme", "light"); localStorage.removeItem("ygpos-invoice-draft"); });
   await page.goto(`${APP}/`);
   await signOut();
   await page.getByText("4-digit PIN").waitFor();      // the owner set a PIN above
   eq(await page.title(), "Gupta Ice Cream Agency", "the window carries the shop's name");
-  await page.getByText("Gupta Ice Cream Agency").waitFor();
+  await page.getByRole("main").getByText("Gupta Ice Cream Agency").waitFor();
   expect(!(await page.locator("body").innerText()).includes("YG POS"), "the sign-in page says only the shop's name");
   await inspect("sign-in page");
   await shot("look-sign-in");
@@ -883,7 +884,7 @@ await step("looks: on the usual screen sizes, light and dark, nothing is cut off
   await L("Password").fill("owner-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
-  expect(problems.size === 0, `${problems.size} places to fix\n${[...problems].join("\n")}`);
+  expect(problems.size === 0, `${problems.size} places to fix`);
 });
 
 await step("books balance: stock equals its movements, balances equal unpaid amounts, invoice numbers are unique, no page errors", async () => {

@@ -58,7 +58,7 @@ ok("it replaced the older one: one app, same folder, one desktop and one menu sh
 
 await open(exe, async (w) => {
   await w.page.getByText("Hello, Owner").waitFor();
-  await w.page.getByText(name, { exact: true }).waitFor();
+  await w.page.getByRole("main").getByText(name, { exact: true }).waitFor();
   eq(await windowTitle(w), name, "window title");
   expect(!(await w.page.locator("body").innerText()).includes("YG POS"), "the sign-in page still says YG POS");
   await w.page.getByLabel("4-digit PIN").pressSequentially("4907");
